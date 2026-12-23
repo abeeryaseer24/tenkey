@@ -9,7 +9,7 @@ import { GUIDE } from './guide.js';
 import { button, el, store, text } from './dom.js';
 
 const app = document.getElementById('app'), show = makeShow({ lowerXYZ: true }, CONSTANTS, CONVERSIONS);
-const ABOUT = { ex: 'Menu of twelve apps, OPTN key, spreadsheet', cw: 'The newest layout, with Catalog and Tools', es: 'The classic, with MODE and REPLAY', prg: 'Programmable. Write and run your own programs' };
+const ABOUT = { ex: 'Twelve apps, OPTN key, spreadsheet', cw: 'The newest layout, with Catalog and Tools', es: 'The classic, with MODE and REPLAY', prg: 'Write and run your own programs' };
 const SKIN = { ex: '#1b1c1d', cw: '#121214', es: '#4d4568', prg: '#1d1d20' };
 const prefs = { sound: false, vibrate: true, awake: false, resume: false, ...store.get('prefs') };
 const face = id => FACES.find(f => f.id === id);
@@ -32,7 +32,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) awak
 
 // ---------- page furniture ----------
 const ICON = {
-  back: '<path d="M15 4l-8 8 8 8"/>', more: '<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g>', next: '<path d="M9 5l7 7-7 7"/>', close: '<path d="M5 5l14 14M19 5L5 19"/>',
+  back: '<path d="M15 4l-8 8 8 8"/>', more: '<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g>', down: '<path d="M6 9l6 6 6-6"/>', next: '<path d="M9 5l7 7-7 7"/>', close: '<path d="M5 5l14 14M19 5L5 19"/>',
 };
 const icon = n => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 const iconButton = (n, label, onclick) => { const b = el('button', 'tap', icon(n)); b.type = 'button'; b.setAttribute('aria-label', label); b.onclick = onclick; return b; };
@@ -62,18 +62,23 @@ function home() {
     for (const [n, note, h] of [['Formulas', 'Thirty ready to fill in', '#/formulas'], ['Guide', 'The keys people ask about', '#/guide'], ['Settings', 'Sound, vibration, screen', '#/settings']]) d.append(row(n, note, () => { d.close(); go(h); }));
   }));
   p.append(bar('Tenkey', null, more));
-  const shelf = el('div', 'shelf'); p.append(shelf); app.append(p);
-  const fill = () => {
-    const w = shelf.clientWidth, cols = w > 760 ? 4 : 2, gap = w > 760 ? 32 : 18, wide = Math.min(270, (w - gap * (cols - 1)) / cols);
-    shelf.style.setProperty('--cols', cols); shelf.style.setProperty('--gap', `${gap}px`); shelf.textContent = '';
-    for (const f of FACES) {
-      const b = el('button', 'pick'); b.type = 'button'; b.onclick = () => go(`#/calc/${f.id}`);
-      const box = el('span', 'stand'); box.style.height = `${Math.round(wide * 2.15)}px`; box.append(unit(f.id).still(Math.min(wide / f.w, (wide * 2.15) / f.h)));
-      b.append(box, text('strong', '', title(f)), text('small', '', ABOUT[f.id])); shelf.append(b);
-    }
-  };
+  const box = el('div', 'models'); p.append(text('p', 'lead', 'Choose a model'), box); app.append(p);
+  const fill = () => { box.textContent = ''; models(box, id => go(`#/calc/${id}`)); };
   fill(); document.fonts.ready.then(() => p.isConnected && fill());
-  return { resize: fill, colour: null };
+  return { colour: null };
+}
+const KINDS = [['Scientific', ['ex', 'cw', 'es']], ['Programmable', ['prg']]];
+function models(into, choose, now) { // the list of models, by kind
+  for (const [kind, ids] of KINDS) {
+    const g = el('section', 'kind'); g.append(text('h2', '', kind));
+    for (const id of ids) {
+      const f = face(id), b = row(title(f), ABOUT[id], () => choose(id)), pic = el('span', 'mini'); b.classList.add('model');
+      pic.append(unit(id).still(Math.min(60 / f.w, 108 / f.h))); b.prepend(pic);
+      if (id === now) { b.setAttribute('aria-current', 'true'); b.lastElementChild.remove(); b.append(text('em', '', 'Open')); }
+      g.append(b);
+    }
+    into.append(g);
+  }
 }
 
 function calc(id) {
@@ -86,7 +91,9 @@ function calc(id) {
     if (id === 'prg') to('Programs', 'Type, edit and run as text', () => go('#/programs'));
     to('Formulas', '', () => go('#/formulas')); to('Guide', '', () => go(`#/guide/${id}`)); to('Settings', '', () => go('#/settings'));
   }));
-  p.append(bar(title(x.face), '#/', more), stage, side); stage.append(x.root); app.append(p);
+  const head = bar('', '#/', more), change = button('switcher', '', () => sheet('Choose a model', d => models(d, to => { d.close(); if (to !== id) { history.replaceState(history.state, '', `#/calc/${to}`); route(); } }, id)));
+  change.append(text('span', '', title(x.face))); change.insertAdjacentHTML('beforeend', icon('down')); change.setAttribute('aria-label', `${title(x.face)}. Change model`); head.querySelector('h1').append(change);
+  p.append(head, stage, side); stage.append(x.root); app.append(p);
   let shown = '';
   const refresh = () => { if (side.clientWidth) { const k = JSON.stringify(x.m.history.slice(0, 3)) + x.m.history.length; if (k !== shown) { shown = k; side.textContent = ''; side.append(text('h2', '', 'History')); past(side, x, () => x.paint()); } } };
   const fit = () => { const { w, h } = x.face; x.resize(Math.min(stage.clientWidth / w, stage.clientHeight / h)); refresh(); };

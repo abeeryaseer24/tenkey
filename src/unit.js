@@ -99,7 +99,8 @@ export class Unit {
     if (!this.u) return;
     if (this.onpaint) this.onpaint();
     const f = this.face, L = f.lcd, dpr = Math.min(4, devicePixelRatio || 1), W = L.w * this.u * dpr;
-    const dot = Math.max(1, Math.ceil((W * 0.95) / L.cols)), w = Math.round((dot * L.cols) / 0.95), h = Math.round((w * L.h) / L.w);
+    // Large dots get whole pixels. Small ones match the screen exactly, because letting the browser rescale them blurs the text.
+    const exact = (W * 0.95) / L.cols, dot = exact < 4 ? exact : Math.ceil(exact), w = Math.round((dot * L.cols) / 0.95), h = Math.round((w * L.h) / L.w);
     if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; }
     const c = this.cv.getContext('2d'), sh = h * L.status, lcd = this.m.draw();
     c.clearRect(0, 0, w, h);

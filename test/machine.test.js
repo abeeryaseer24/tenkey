@@ -159,3 +159,8 @@ test('991EX: statistics, table, equation and inequality', () => {
   m.tap('mode', 'dms', 'i:2', 'i:2', 'i:1', 'exe').type('-5').tap('exe', 'i:6', 'exe', 'exe'); assert.equal(m.top.items.length, 1);
   m.tap('mode', 'i:⁻¹', 'i:1', 'i:2', 'exe', 'i:4', 'exe', 'i:6', 'exe'); assert.equal(m.top.items[0].v.r.f, 3);
 });
+test('menu names are kept as type, and wiping an area removes them', async () => {
+  const { LCD } = await import('../src/lcd.js'), l = new LCD(192, 63);
+  l.text(4, 3, 'Statistics', 'menu'); l.text(4, 40, 'Table', 'menu'); assert.deepEqual(l.words.map(w => w.s), ['Statistics', 'Table']);
+  l.rect(0, 30, 192, 33, 0); assert.deepEqual(l.words.map(w => w.s), ['Statistics']); l.clear(); assert.equal(l.words.length, 0);
+});

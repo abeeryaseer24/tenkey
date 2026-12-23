@@ -89,17 +89,22 @@ export const split = s => (Array.isArray(s) ? s : s === 'neg' ? ['neg'] : [...s]
 export const textW = (s, font) => split(s).reduce((w, c) => w + glyph(font, c).length + 1, 0);
 
 export class LCD {
-  constructor(w, h) { this.w = w; this.h = h; this.b = new Uint8Array(w * h); this.clip = null; }
-  clear() { this.b.fill(0); this.clip = null; }
+  constructor(w, h) { this.w = w; this.h = h; this.b = new Uint8Array(w * h); this.clear(); }
+  clear() { this.b.fill(0); this.clip = null; this.words = []; this.flips = []; }
   px(x, y, v = 1) {
     const c = this.clip;
     if (x < 0 || y < 0 || x >= this.w || y >= this.h || (c && (x < c[0] || y < c[1] || x >= c[2] || y >= c[3]))) return;
     this.b[y * this.w + x] = v;
   }
-  rect(x, y, w, h, v = 1) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) this.px(i, j, v); }
+  rect(x, y, w, h, v = 1) {
+    if (!v) this.words = this.words.filter(t => t.x < x || t.x >= x + w || t.y + 5 < y || t.y + 5 >= y + h);
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) this.px(i, j, v);
+  }
   box(x, y, w, h) { this.rect(x, y, w, 1); this.rect(x, y + h - 1, w, 1); this.rect(x, y, 1, h); this.rect(x + w - 1, y, 1, h); }
-  invert(x, y, w, h) { for (let j = Math.max(0, y); j < Math.min(this.h, y + h); j++) for (let i = Math.max(0, x); i < Math.min(this.w, x + w); i++) this.b[j * this.w + i] ^= 1; }
+  invert(x, y, w, h) { this.flips.push([x, y, w, h]); for (let j = Math.max(0, y); j < Math.min(this.h, y + h); j++) for (let i = Math.max(0, x); i < Math.min(this.w, x + w); i++) this.b[j * this.w + i] ^= 1; }
   text(x, y, s, font = 'main') {
+    // Menu names are set in smooth type: squeezed into four dots a letter they are hard to read.
+    if (font === 'menu' && typeof s === 'string') { const w = textW(s, font) - 1; this.words.push({ x, y, s, w }); return x + w + 1; }
     for (const c of split(s)) {
       const g = glyph(font, c);
       for (let i = 0; i < g.length; i++) for (let j = 0; j < 12; j++) if ((g[i] >> j) & 1) this.px(x + i, y + j);
@@ -112,7 +117,15 @@ export class LCD {
   art(x, y, rows) { rows.split('/').forEach((r, j) => [...r].forEach((c, i) => { if (c === '#') this.px(x + i, y + j); })); }
   paint(ctx, dot, ink) {
     const gap = dot >= 7 ? 1 : 0;
-    ctx.fillStyle = ink;
-    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (this.b[y * this.w + x]) ctx.fillRect(x * dot, y * dot, dot - gap, dot - gap);
+    ctx.fillStyle = ink; ctx.beginPath(); // one path, so dots that touch leave no seam at fractional sizes
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (this.b[y * this.w + x]) ctx.rect(x * dot, y * dot, dot - gap, dot - gap);
+    ctx.fill();
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.font = `600 ${dot * 11.6}px Barlow, sans-serif`;
+    for (const t of this.words) {
+      const cx = t.x + t.w / 2, cy = t.y + 5, light = this.flips.filter(([x, y, w, h]) => cx >= x && cx < x + w && cy >= y && cy < y + h).length % 2;
+      const real = ctx.measureText(t.s).width, k = Math.min(1.06, (t.w * dot) / real);
+      ctx.save(); if (light) ctx.globalCompositeOperation = 'destination-out'; // cut out of the dark bar
+      ctx.translate(t.x * dot, (t.y + 9.3) * dot); ctx.scale(k, 1); ctx.fillText(t.s, 0, 0); ctx.restore();
+    }
   }
 }
