@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tenkey</title>
+<meta name="description" content="Free scientific calculators for phone and tablet, laid out key for key like the real ones.">
+<meta name="theme-color" content="#0e0e10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tenkey">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/192.png">
+<link rel="apple-touch-icon" href="icons/180.png">
+<link rel="preload" href="fonts/barlow-semi-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage" aria-label="Calculators"></main>
+
+<dialog id="models" aria-labelledby="models-title">
+  <h2 id="models-title">Calculators</h2>
+  <div id="model-list"></div>
+  <button id="edit-programs" type="button">Edit 5800P programs as text</button>
+  <button class="close" type="button">Close</button>
+</dialog>
+
+<dialog id="programs" aria-labelledby="programs-title">
+  <h2 id="programs-title">5800P programs</h2>
+  <div class="bar">
+    <label for="prog-pick">Program</label>
+    <select id="prog-pick"></select>
+    <button id="prog-new" type="button">New</button>
+  </div>
+  <input id="prog-name" type="text" maxlength="12" aria-label="Program name" autocapitalize="characters" spellcheck="false">
+  <textarea id="prog-text" aria-label="Program source" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+  <p id="prog-note" role="status"></p>
+  <div class="bar">
+    <button id="prog-save" type="button">Save program</button>
+    <button id="prog-delete" type="button">Delete program</button>
+    <button class="close" type="button">Close</button>
+  </div>
+</dialog>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
