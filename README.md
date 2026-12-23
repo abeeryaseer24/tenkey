@@ -1,14 +1,15 @@
 # Tenkey
 
-Three scientific calculators for phone and tablet, laid out key for key like the ones on your desk. Free, no ads, no account, and it works with no connection.
+Four scientific calculators for phone and tablet, laid out key for key like the ones on your desk. Free, no ads, no account, and it works with no connection.
 
 | Face | Type | Follows the layout of |
 | --- | --- | --- |
+| 991EX | Scientific | fx-991EX |
 | 991CW | Scientific | fx-991CW |
 | 991ES PLUS | Scientific | fx-991ES PLUS |
 | 5800P | Programmable | fx-5800P |
 
-A phone shows one calculator, full screen. Tap the name at the top left to switch. A tablet held sideways shows all three.
+Choose a calculator from the first page and it opens full screen. History, formulas, a short guide and settings sit behind one button at the top right. A tablet held sideways keeps the history beside the keys.
 
 ## Install
 
@@ -18,13 +19,14 @@ Open the site in Safari (iPhone, iPad) or Chrome (Android), then choose **Add to
 
 - Textbook entry and display: fractions, roots, powers, integrals, derivatives, sums
 - Exact answers as fractions, surds and multiples of π, with the usual switch to decimals
+- 991EX: the twelve-app MENU, OPTN, RECALL, UNDO, grouped constants and conversions
 - 991CW: Calculate, Statistics, Distribution, Spreadsheet, Table, Equation, Inequality, Complex, Base-N, Matrix, Vector, Ratio and Math Box, plus CATALOG, VARIABLE, FUNCTION and FORMAT
 - 991ES PLUS: COMP, CMPLX, STAT, BASE-N, EQN, MATRIX, TABLE, VECTOR, INEQ, RATIO and DIST, with CALC, SOLVE, 40 constants and 40 conversions
 - 5800P: programs with `If`, `For`, `While`, `Do`, `Goto`, `Prog`, `Locate`, `Getkey`, `Dim Z` and more, and 30 built-in formulas
 
 ## Writing programs
 
-On the 5800P, press MODE, choose PROG, then NEW. Longer programs are easier to type or paste as text: tap the calculator's name, then **Edit 5800P programs as text**.
+On the 5800P, press MODE, choose PROG, then NEW. Longer programs are easier to type or paste as text: tap the button at the top right, then **Programs**.
 
 ```
 "R"?→R
@@ -39,6 +41,7 @@ On the 5800P, press MODE, choose PROG, then NEW. Longer programs are easier to t
 - Arithmetic uses 64-bit floats with exact fractions and roots on top, so the last displayed digit can occasionally differ.
 - Constants are the CODATA 2018 values. Older hardware carries earlier ones.
 - The 5800P has no RECUR or LINK mode, its formula list is shorter, and `Getkey` returns this app's own key codes.
+- Settings such as Decimal Mark, Contrast and Digit Separator are left out.
 - QR codes, and the spreadsheet's Min, Max and Fill Value, are not included.
 - An app is not accepted in exams.
 

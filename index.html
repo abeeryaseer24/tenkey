@@ -17,31 +17,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main id="stage" aria-label="Calculators"></main>
-
-<dialog id="models" aria-labelledby="models-title">
-  <h2 id="models-title">Calculators</h2>
-  <div id="model-list"></div>
-  <button id="edit-programs" type="button">Edit 5800P programs as text</button>
-  <button class="close" type="button">Close</button>
-</dialog>
-
-<dialog id="programs" aria-labelledby="programs-title">
-  <h2 id="programs-title">5800P programs</h2>
-  <div class="bar">
-    <label for="prog-pick">Program</label>
-    <select id="prog-pick"></select>
-    <button id="prog-new" type="button">New</button>
-  </div>
-  <input id="prog-name" type="text" maxlength="12" aria-label="Program name" autocapitalize="characters" spellcheck="false">
-  <textarea id="prog-text" aria-label="Program source" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
-  <p id="prog-note" role="status"></p>
-  <div class="bar">
-    <button id="prog-save" type="button">Save program</button>
-    <button id="prog-delete" type="button">Delete program</button>
-    <button class="close" type="button">Close</button>
-  </div>
-</dialog>
+<div id="app"></div>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

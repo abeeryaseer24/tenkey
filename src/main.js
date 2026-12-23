@@ -1,168 +1,194 @@
 import { FACES } from './faces.js';
-import { Machine, compile } from './machine.js';
-import { legend, spoken } from './labels.js';
+import { compile } from './machine.js';
+import { CONSTANTS, CONVERSIONS, FORMULAS } from './tables.js';
+import { rowText } from './format.js';
+import { layout, makeShow } from './mathview.js';
+import { LCD } from './lcd.js';
+import { Unit, title } from './unit.js';
+import { GUIDE } from './guide.js';
+import { button, el, store, text } from './dom.js';
 
-const stage = document.getElementById('stage'), $ = id => document.getElementById(id);
-const store = { get: k => { try { return JSON.parse(localStorage.getItem(`tenkey.${k}`)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(`tenkey.${k}`, JSON.stringify(v)); } catch { /* private mode */ } } };
-const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+const app = document.getElementById('app'), show = makeShow({ lowerXYZ: true }, CONSTANTS, CONVERSIONS);
+const ABOUT = { ex: 'Menu of twelve apps, OPTN key, spreadsheet', cw: 'The newest layout, with Catalog and Tools', es: 'The classic, with MODE and REPLAY', prg: 'Programmable. Write and run your own programs' };
+const SKIN = { ex: '#1b1c1d', cw: '#121214', es: '#4d4568', prg: '#1d1d20' };
+const prefs = { sound: false, vibrate: true, awake: false, resume: false, ...store.get('prefs') };
+const face = id => FACES.find(f => f.id === id);
 
-class Unit {
-  constructor(face) {
-    this.face = face;
-    let queued = 0;
-    this.m = new Machine(face, store.get(face.id), {
-      save: s => { clearTimeout(queued); queued = setTimeout(() => store.set(face.id, s), 150); },
-      repaint: () => this.paint(), later: f => setTimeout(f, 0),
-    });
-    this.build();
-  }
-  build() {
-    const f = this.face, root = this.root = el('section', `face ${f.id}`), at = (e, x, y) => { e.style.left = `calc(${x} * var(--u))`; e.style.top = `calc(${y} * var(--u))`; return e; };
-    root.setAttribute('aria-label', `${f.name} calculator`);
-    root.style.setProperty('--w', f.w); root.style.setProperty('--h', f.h);
-    root.append(el('div', 'shell'), el('div', 'panel'), el('div', 'bezel'));
-    if (f.id !== 'prg') root.append(el('div', 'solar'));
-    const name = el('button', 'name', `<strong>Tenkey</strong><span>${f.name.replace('ES', 'ES PLUS')}</span>`);
-    name.type = 'button'; name.setAttribute('aria-label', `${f.name}. Change calculator`); name.onclick = openModels; root.append(name);
-    if (f.id === 'cw') { // recess behind the cursor keys
-      const c = (x, y, w, h) => { const e = at(el('div', 'cross'), x, y); e.style.width = `calc(${w} * var(--u))`; e.style.height = `calc(${h} * var(--u))`; e.style.borderRadius = 'calc(8 * var(--u))'; root.append(e); };
-      c(582, 900, 96, 290); c(470, 995, 320, 94);
-    }
-    if (f.id === 'es') root.append(el('div', 'replay', '<span>REPLAY</span>'));
-    if (f.id === 'prg') root.append(el('div', 'oval', '<span>REPLAY</span>'));
-    // Printing and mould lines that are part of the body.
-    if (f.id === 'cw') root.append(el('div', 'mark', 'TENKEY'));
-    if (f.id === 'es') {
-      root.append(el('div', 'mark', 'NATURAL DISPLAY'), el('div', 'power', 'TWO WAY POWER'));
-      root.append(el('div', 'ridge', '<svg viewBox="0 0 1325 2650" aria-hidden="true"><g fill="none" stroke-linecap="round"><path d="M62 800V950C66 1030 140 1066 262 1078C380 1090 436 1094 476 1136C530 1240 592 1276 660 1276S790 1240 844 1136C884 1094 940 1090 1058 1078C1180 1066 1254 1030 1258 950V800" stroke="#8f9095" stroke-width="5"/><path d="M62 800V950C66 1030 140 1066 262 1078C380 1090 436 1094 476 1136C530 1240 592 1276 660 1276S790 1240 844 1136C884 1094 940 1090 1058 1078C1180 1066 1254 1030 1258 950V800" stroke="#f4f4f6" stroke-width="5" transform="translate(0 6)"/></g></svg>'));
-    }
-    if (f.id === 'prg') root.append(el('div', 'mark', 'PROGRAMMABLE'));
-    const box = at(el('div', 'lcd'), f.lcd.x, f.lcd.y); box.style.width = `calc(${f.lcd.w} * var(--u))`; box.style.height = `calc(${f.lcd.h} * var(--u))`;
-    this.cv = el('canvas'); this.cv.setAttribute('role', 'img'); box.append(this.cv); root.append(box);
-    f.keys.forEach((k, i) => this.key(root, k, i, at));
-    stage.append(root);
-  }
-  key(root, k, i, at) {
-    const [x, y, cls, label, act, sh, shAct, al, , green, top] = k, f = this.face, c = cls.split(' ')[0], size = f.size[c];
-    const b = at(el('button', `key ${cls}`), x, y); b.type = 'button';
-    if (size) { b.style.width = `calc(${size[0]} * var(--u))`; b.style.height = `calc(${size[1]} * var(--u))`; }
-    if (f.id === 'es' && (act === 'del' || act === 'ac')) b.classList.add('or');
-    if (f.id === 'prg') { const t = { shift: 'tone-y', alpha: 'tone-r', fmla: 'tone-w', calc: 'tone-w', solve: 'tone-w', file: 'tone-w', del: 'gy', ac: 'gy', exe: 'pr' }[act]; if (t) b.classList.add(t); }
-    const kind = /^[A-Z]{2,}/.test(label) || label === 'Ans' ? 'word' : /10|\{e10\}/.test(label) || label === '{format}' ? 'fmt' : /^[×÷+−=]$/.test(label) ? 'op' : '';
-    b.append(el('span', 'cap', c === 'n' ? `<span class="${kind}">${legend(label)}</span>` : legend(label)));
-    b.setAttribute('aria-label', spoken(label, act));
-    b.dataset.legend = label;
-    if (f.id === 'cw') {
-      const h = size ? size[1] : 100, w = size ? size[0] : 100;
-      if (sh && !shAct) root.append(at(el('span', `lab top${act === 'shift' ? ' gold' : ''}`, sh), x, act === 'on' || act === 'home' ? 819 : act === 'settings' ? 960 : 1131));
-      else if (sh) { root.append(at(el('span', 'lab sh', legend(sh)), x - w / 2 - 12, y - h / 2 + (c === 'n' ? 3 : -1)), at(el('span', 'tick'), x - w / 2 - 13, y - h / 2 + (c === 'n' ? 5 : 2))); }
-    } else {
-      const t = [], hex = al && /^[A-F]$/.test(al), es = f.id === 'es', red = es ? 'r' : 'r2';
-      const mark = { MATRIX: 'br bk', VECTOR: 'br bk', STAT: 'br bk', CMPLX: 'br pu', BASE: 'br' }[sh] || '';
-      if (top) t.push(`<span class="k0">${top}</span>`);
-      if (sh) t.push(`<span class="y ${es ? mark : ''}">${legend(sh)}</span>`);
-      if (green) t.push(`<span class="gr">${green}</span>`);
-      if (al) t.push(`<span class="${es && al === '<i>i</i>' ? 'pu' : red}${hex ? ' br' : ''}">${al}</span>`);
-      if (t.length) { const L = el('span', `labs${t.length === 1 && (!al || c !== 'n') ? ' solo' : ''}`, t.join('')); if (!es && al && t.length === 1) L.style.justifyContent = 'flex-end'; b.append(L); }
-    }
-    this.wire(b, k, i);
-    root.append(b);
-  }
-  wire(b, k, i) {
-    const repeat = ['left', 'right', 'up', 'down', 'del'].includes(k[4]);
-    let t1, t2;
-    const press = () => { this.m.press(k); this.paint(); active = this; current = this.face.id; };
-    const end = () => { clearTimeout(t1); clearInterval(t2); b.classList.remove('down'); this.m.held = 0; };
-    b.addEventListener('pointerdown', e => {
-      if (e.button) return; e.preventDefault(); end();
-      b.classList.add('down'); if (navigator.vibrate) navigator.vibrate(8);
-      this.m.held = i + 11; press();
-      if (repeat) t1 = setTimeout(() => { t2 = setInterval(press, 90); }, 420);
-    });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, end));
-    b.addEventListener('click', e => { if (e.detail === 0) press(); }); // keyboard and assistive tech
-    b.addEventListener('contextmenu', e => e.preventDefault());
-  }
-  resize(u) { this.root.style.setProperty('--u', `${u}px`); this.u = u; this.paint(); }
-  paint() {
-    if (!this.u || this.root.hidden) return;
-    const f = this.face, L = f.lcd, dpr = Math.min(4, devicePixelRatio || 1), W = L.w * this.u * dpr;
-    const dot = Math.max(1, Math.ceil((W * 0.95) / L.cols)), w = Math.round((dot * L.cols) / 0.95), h = Math.round((w * L.h) / L.w);
-    if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; }
-    const c = this.cv.getContext('2d'), sh = h * L.status, lcd = this.m.draw();
-    c.clearRect(0, 0, w, h);
-    c.save(); c.translate(Math.round((w - dot * L.cols) / 2), Math.round(sh + Math.max(0, h * 0.985 - sh - dot * L.rows) / 2)); lcd.paint(c, dot, L.ink); c.restore();
-    c.fillStyle = L.ink; c.textBaseline = 'middle';
-    const fs = sh * 0.62; c.font = `600 ${fs}px Barlow, sans-serif`;
-    for (const [x, t, boxed] of this.m.indicators()) {
-      const px = w * (0.025 + x * 0.95), tw = c.measureText(t).width;
-      if (boxed) { c.fillRect(px - fs * 0.16, sh * 0.2, tw + fs * 0.32, fs * 1.12); c.fillStyle = getComputedStyle(this.cv.parentNode).backgroundColor === 'rgba(0, 0, 0, 0)' ? '#d8e6e0' : '#d6e4da'; c.fillText(t, px, sh * 0.2 + fs * 0.6); c.fillStyle = L.ink; } else c.fillText(t, px, sh * 0.2 + fs * 0.6);
-    }
-  }
-}
-
-const units = FACES.map(f => new Unit(f));
-let current = store.get('face') || 'cw', active = units[0];
-
-function fitStage() {
-  // Tablets in landscape have room for all three; anything narrower shows one.
-  const W = stage.clientWidth, H = stage.clientHeight, gaps = 28 * 4;
-  const total = units.reduce((s, x) => s + (x.face.w * (H - 24)) / x.face.h, 0), shrink = Math.min(1, (W - gaps) / total), all = shrink >= 0.72;
-  document.body.classList.toggle('one', !all);
-  document.body.dataset.face = current;
-  for (const x of units) {
-    const { w, h, id } = x.face, pad = W > 600 ? 24 : 0;
-    x.root.hidden = !all && id !== current; x.root.style.display = x.root.hidden ? 'none' : '';
-    x.resize(all ? (shrink * (H - 24)) / h : Math.min((W - pad) / w, (H - pad) / h));
-  }
-  active = units.find(x => x.face.id === current);
-  document.querySelector('meta[name=theme-color]').content = all ? '#c3c7ca' : { cw: '#121214', es: '#5c5278', prg: '#1d1d20' }[current];
-}
-function choose(id) { current = id; store.set('face', id); fitStage(); }
-
-// ---------- sheets ----------
-document.querySelectorAll('dialog .close').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
-const ABOUT = { cw: 'Thirteen apps, textbook display', es: 'The classic with MODE and REPLAY', prg: 'Write and run your own programs' };
-function openModels() {
-  const list = $('model-list'); list.textContent = '';
-  FACES.forEach(f => {
-    const b = el('button', '', `<span class="chip ${f.id}"></span><span><strong>${f.name.replace('ES', 'ES PLUS')}</strong><small>${f.kind}. ${ABOUT[f.id]}</small></span>`);
-    b.type = 'button'; if (f.id === current) b.setAttribute('aria-current', 'true');
-    b.onclick = () => { $('models').close(); choose(f.id); }; list.append(b);
-  });
-  $('models').showModal();
-}
-const prg = units.find(x => x.face.id === 'prg').m;
-const clean = s => s.replace(/\r/g, '').replace(/->/g, '→').replace(/=>/g, '⇒').replace(/<>/g, '≠').replace(/<=/g, '≤').replace(/>=/g, '≥').replace(/\*/g, '×').replace(/(\d)E([-+]?\d)/g, '$1ᴇ$2');
-function showProgram(name) {
-  const pick = $('prog-pick'); pick.textContent = '';
-  Object.keys(prg.progs).sort().forEach(n => pick.append(new Option(n, n, false, n === name)));
-  $('prog-name').value = name || ''; $('prog-text').value = name ? prg.progs[name] : ''; $('prog-note').textContent = ''; $('prog-note').classList.remove('bad');
-}
-$('edit-programs').onclick = () => { $('models').close(); showProgram(Object.keys(prg.progs).sort()[0]); $('programs').showModal(); };
-$('prog-pick').onchange = e => showProgram(e.target.value);
-$('prog-new').onclick = () => { showProgram(''); $('prog-pick').selectedIndex = -1; $('prog-name').focus(); };
-$('prog-save').onclick = () => {
-  const name = $('prog-name').value.trim().toUpperCase(), src = clean($('prog-text').value), old = $('prog-pick').value;
-  if (!name) { $('prog-note').textContent = 'Give the program a name first.'; $('prog-note').classList.add('bad'); return; }
-  let note = 'Saved.';
-  try { compile(src); } catch (e) { note = `Saved, but line ${src.slice(0, typeof e.pos === 'number' ? e.pos : 0).split('\n').length} has a syntax error.`; }
-  if (old && old !== name) delete prg.progs[old];
-  prg.progs[name] = src; prg.save(); showProgram(name); $('prog-note').textContent = note; $('prog-note').classList.toggle('bad', note !== 'Saved.');
+// ---------- key feedback ----------
+let audio;
+const click = () => {
+  if (prefs.vibrate && navigator.vibrate) navigator.vibrate(8);
+  if (!prefs.sound) return;
+  audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume();
+  const n = audio.createBufferSource(), b = audio.createBuffer(1, 480, audio.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / 50) * 0.28;
+  n.buffer = b; n.connect(audio.destination); n.start();
 };
-$('prog-delete').onclick = () => { const n = $('prog-pick').value; if (!n) return; delete prg.progs[n]; prg.save(); showProgram(Object.keys(prg.progs).sort()[0]); $('prog-note').textContent = `${n} deleted.`; };
+const units = new Map(), unit = id => { if (!units.has(id)) units.set(id, new Unit(face(id), click)); return units.get(id); };
+let active = null; // the calculator on screen, if any
+let lock = null;
+const awake = async () => { try { if (prefs.awake && active && !lock) { lock = await navigator.wakeLock.request('screen'); lock.onrelease = () => { lock = null; }; } else if ((!prefs.awake || !active) && lock) lock.release(); } catch { /* not supported or refused */ } };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) awake(); });
+
+// ---------- page furniture ----------
+const ICON = {
+  back: '<path d="M15 4l-8 8 8 8"/>', more: '<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g>', next: '<path d="M9 5l7 7-7 7"/>', close: '<path d="M5 5l14 14M19 5L5 19"/>',
+};
+const icon = n => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
+const iconButton = (n, label, onclick) => { const b = el('button', 'tap', icon(n)); b.type = 'button'; b.setAttribute('aria-label', label); b.onclick = onclick; return b; };
+const go = h => { location.hash = h; };
+const up = h => () => { if (history.state && history.state.inside) history.back(); else { history.replaceState({}, '', h); route(); } };
+function bar(name, back, extra) {
+  const h = el('header', 'bar'); if (back) h.append(iconButton('back', 'Back', up(back)));
+  h.append(text('h1', '', name)); if (extra) h.append(extra); return h;
+}
+const row = (name, note, onclick) => { const b = button('row', '', onclick), t = el('span', 'grow'); t.append(text('strong', '', name)); if (note) t.append(text('small', '', note)); b.append(t); b.insertAdjacentHTML('beforeend', icon('next')); return b; };
+function sheet(name, fill) {
+  const d = el('dialog', 'sheet'), h = el('div', 'bar'); h.append(text('h2', '', name), iconButton('close', 'Close', () => d.close()));
+  d.append(h); fill(d); d.setAttribute('aria-label', name); d.onclose = () => d.remove(); d.onclick = e => { if (e.target === d) d.close(); };
+  document.body.append(d); d.showModal(); return d;
+}
+const ask = (name, note, yes, done) => sheet(name, d => { d.append(text('p', '', note)); const f = el('div', 'actions'); f.append(button('btn', 'Cancel', () => d.close()), button('btn danger', yes, () => { d.close(); done(); })); d.append(f); });
+const maths = r => { // an expression drawn with the calculator's own dots
+  const b = layout(r, 'main', show), l = new LCD(b.w + 1, b.a + b.d + 1), c = el('canvas'); b.draw(l, 0, b.a);
+  c.width = l.w * 4; c.height = l.h * 4; c.style.width = `${l.w * 2}px`; c.style.height = `${l.h * 2}px`; c.setAttribute('role', 'img'); c.setAttribute('aria-label', rowText(r));
+  lcdInk(c, l); return c;
+};
+const lcdInk = (c, l) => l.paint(c.getContext('2d'), 4, getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#16181a');
+
+// ---------- pages ----------
+function home() {
+  const p = el('main', 'page home'), more = iconButton('more', 'Formulas, guide and settings', () => sheet('More', d => {
+    for (const [n, note, h] of [['Formulas', 'Thirty ready to fill in', '#/formulas'], ['Guide', 'The keys people ask about', '#/guide'], ['Settings', 'Sound, vibration, screen', '#/settings']]) d.append(row(n, note, () => { d.close(); go(h); }));
+  }));
+  p.append(bar('Tenkey', null, more));
+  const shelf = el('div', 'shelf'); p.append(shelf); app.append(p);
+  const fill = () => {
+    const w = shelf.clientWidth, cols = w > 760 ? 4 : 2, gap = w > 760 ? 32 : 18, wide = Math.min(270, (w - gap * (cols - 1)) / cols);
+    shelf.style.setProperty('--cols', cols); shelf.style.setProperty('--gap', `${gap}px`); shelf.textContent = '';
+    for (const f of FACES) {
+      const b = el('button', 'pick'); b.type = 'button'; b.onclick = () => go(`#/calc/${f.id}`);
+      const box = el('span', 'stand'); box.style.height = `${Math.round(wide * 2.15)}px`; box.append(unit(f.id).still(Math.min(wide / f.w, (wide * 2.15) / f.h)));
+      b.append(box, text('strong', '', title(f)), text('small', '', ABOUT[f.id])); shelf.append(b);
+    }
+  };
+  fill(); document.fonts.ready.then(() => p.isConnected && fill());
+  return { resize: fill, colour: null };
+}
+
+function calc(id) {
+  if (!face(id)) return home();
+  const x = active = unit(id), p = el('main', 'page calc'), side = el('aside', 'side'), stage = el('div', 'stage');
+  store.set('last', id); p.dataset.face = id;
+  const more = iconButton('more', 'History and more', () => sheet(title(x.face), d => {
+    const to = (n, note, f) => d.append(row(n, note, () => { d.close(); f(); }));
+    to('History', 'Tap a line to use it again', () => sheet('History', s => past(s, x, () => s.close())));
+    if (id === 'prg') to('Programs', 'Type, edit and run as text', () => go('#/programs'));
+    to('Formulas', '', () => go('#/formulas')); to('Guide', '', () => go(`#/guide/${id}`)); to('Settings', '', () => go('#/settings'));
+  }));
+  p.append(bar(title(x.face), '#/', more), stage, side); stage.append(x.root); app.append(p);
+  let shown = '';
+  const refresh = () => { if (side.clientWidth) { const k = JSON.stringify(x.m.history.slice(0, 3)) + x.m.history.length; if (k !== shown) { shown = k; side.textContent = ''; side.append(text('h2', '', 'History')); past(side, x, () => x.paint()); } } };
+  const fit = () => { const { w, h } = x.face; x.resize(Math.min(stage.clientWidth / w, stage.clientHeight / h)); refresh(); };
+  x.onpaint = refresh; fit(); document.fonts.ready.then(() => p.isConnected && fit()); awake();
+  return { resize: fit, colour: SKIN[id], leave: () => { x.onpaint = null; active = null; awake(); } };
+}
+function past(into, x, done) {
+  const list = x.m.history;
+  if (!list.length) { into.append(text('p', 'empty', 'Nothing yet. Every calculation you finish is kept here.')); return; }
+  const ul = el('div', 'past');
+  list.forEach(h => {
+    const b = el('button', 'line'); b.type = 'button'; b.onclick = () => { x.m.recall(h); x.paint(); done(); };
+    try { const e = el('span', 'sum'); e.append(maths(h.row)); b.append(e); if (h.out) { const o = el('span', 'out'); o.append(maths(h.out)); b.append(o); } } catch { b.textContent = rowText(h.row); }
+    ul.append(b);
+  });
+  const f = el('div', 'actions');
+  f.append(button('btn', 'Clear history', () => { x.m.history = []; x.m.save(); x.paint(); done(); }));
+  into.append(ul, f);
+}
+
+function formulas() {
+  const p = el('main', 'page plain'), list = el('div', 'list'); p.append(bar('Formulas', '#/'), text('p', 'lead', 'Choose one and the calculator asks for each value.'), list); app.append(p);
+  FORMULAS.forEach(([n, t]) => list.append(row(n, t.replace(/neg/g, '−'), () => { const id = store.get('last') || 'ex', x = unit(id); x.m.formula(t); go(`#/calc/${id}`); })));
+  return {};
+}
+function guide(id) {
+  const p = el('main', 'page plain'); p.append(bar('Guide', '#/')); app.append(p);
+  for (const f of FACES) {
+    const d = el('details'); d.open = f.id === id; d.append(text('summary', '', title(f)));
+    const dl = el('dl'); GUIDE[f.id].forEach(([what, keys]) => { const k = el('dd'); keys.split('  ').forEach(s => k.append(/^[a-z].*\s/.test(s) ? text('span', '', s) : text('kbd', '', s))); dl.append(text('dt', '', what), k); }); d.append(dl); p.append(d);
+  }
+  const d = el('details'); d.append(text('summary', '', 'Put it on your home screen'), text('p', '', 'iPhone and iPad: open this page in Safari, tap Share, then Add to Home Screen. Android: open the browser menu and tap Install app. It then works with no connection.')); p.append(d);
+  p.append(text('p', 'lead', 'Tenkey is independent and not made or endorsed by Casio. An app is not accepted in exams.'));
+  return {};
+}
+function settings() {
+  const p = el('main', 'page plain'), list = el('div', 'list'); p.append(bar('Settings', '#/'), list); app.append(p);
+  const sw = (k, name, note) => { const l = el('label', 'row'), t = el('span', 'grow'), i = el('input', 'switch'); i.type = 'checkbox'; i.setAttribute('role', 'switch'); i.checked = prefs[k]; i.onchange = () => { prefs[k] = i.checked; store.set('prefs', prefs); click(); }; t.append(text('strong', '', name), text('small', '', note)); l.append(t, i); list.append(l); };
+  sw('sound', 'Key sound', 'A short click on each press');
+  if (navigator.vibrate) sw('vibrate', 'Key vibration', 'A light tap on each press');
+  if (navigator.wakeLock) sw('awake', 'Keep the screen on', 'While a calculator is open');
+  sw('resume', 'Start with the last calculator', 'Skips the list when the app opens');
+  const f = el('div', 'actions'); f.append(button('btn danger', 'Erase everything', () => ask('Erase everything?', 'Memories, history, programs, tables and settings on this device are removed. This cannot be undone.', 'Erase', () => { units.clear(); store.clear(); location.replace('./'); }))); p.append(f);
+  return {};
+}
+
+// ---------- programs for the 5800P ----------
+const clean = s => s.replace(/\r/g, '').replace(/->/g, '→').replace(/=>/g, '⇒').replace(/<>/g, '≠').replace(/<=/g, '≤').replace(/>=/g, '≥').replace(/\*/g, '×').replace(/(\d)E([-+]?\d)/g, '$1ᴇ$2');
+const link = n => `#/programs/${encodeURIComponent(n)}`;
+function programs(name) {
+  const m = unit('prg').m, p = el('main', 'page plain');
+  if (name === undefined) {
+    p.append(bar('Programs', '#/calc/prg'), text('p', 'lead', 'These are the programs stored in the 5800P.')); const list = el('div', 'list'); p.append(list); app.append(p);
+    Object.keys(m.progs).sort().forEach(n => { const c = m.progs[n].split('\n').filter(Boolean).length; list.append(row(n, `${c} ${c === 1 ? 'line' : 'lines'}`, () => go(link(n)))); });
+    const f = el('div', 'actions'); f.append(button('btn main', 'New program', () => go('#/programs/'))); p.append(f); return {};
+  }
+  const n = el('input', 'field'), t = el('textarea', 'field code'), note = el('p', 'note'); note.setAttribute('role', 'status');
+  n.value = name; n.maxLength = 12; n.placeholder = 'Name'; n.setAttribute('aria-label', 'Program name'); n.autocapitalize = 'characters'; n.spellcheck = false;
+  t.value = m.progs[name] || ''; t.setAttribute('aria-label', 'Program'); t.spellcheck = false; t.autocapitalize = 'off'; t.placeholder = '"R"?→R\nπR²◢';
+  const save = () => {
+    const to = n.value.trim().toUpperCase(), s = clean(t.value); note.classList.remove('bad');
+    if (!to) { note.textContent = 'Give the program a name first.'; note.classList.add('bad'); n.focus(); return null; }
+    if (to !== name && m.progs[to] !== undefined) { note.textContent = `${to} already exists. Choose another name.`; note.classList.add('bad'); return null; }
+    let bad = null; try { compile(s); } catch (e) { bad = s.slice(0, typeof e.pos === 'number' ? e.pos : 0).split('\n').length; }
+    if (name && name !== to) delete m.progs[name];
+    m.progs[to] = s; m.save(); t.value = s; n.value = to; if (name !== to) { name = to; history.replaceState(history.state, '', link(to)); }
+    note.textContent = bad ? `Saved, but line ${bad} has a syntax error.` : 'Saved.'; note.classList.toggle('bad', !!bad); return bad ? null : to;
+  };
+  const keys = el('div', 'symbols'); ['→', '◢', '?', '⇒', ':', '"', '×', '÷', '²', '√(', 'π', '≠', '≤', '≥', 'If ', 'Then ', 'Else ', 'IfEnd', 'For ', ' To ', 'Next', 'While ', 'WhileEnd', 'Goto ', 'Lbl '].forEach(k => { const b = button('', k.trim(), () => { t.setRangeText(k, t.selectionStart, t.selectionEnd, 'end'); t.focus(); }); b.onpointerdown = e => e.preventDefault(); keys.append(b); });
+  const f = el('div', 'actions');
+  f.append(button('btn main', 'Save', save), button('btn', 'Run', () => { const s = save(); if (s) { m.runProgram(s); go('#/calc/prg'); } }));
+  if (name) f.append(button('btn danger', 'Delete', () => ask(`Delete ${name}?`, 'The program is removed from the 5800P.', 'Delete', () => { delete m.progs[name]; m.save(); up('#/programs')(); })));
+  p.append(bar(name || 'New program', '#/programs'), n, keys, t, note, f); app.append(p);
+  return {};
+}
+
+// ---------- routes ----------
+let view = {};
+function route() {
+  const [, page, ...rest] = location.hash.split('/'), arg = rest.length ? decodeURIComponent(rest.join('/')) : undefined;
+  document.querySelectorAll('dialog').forEach(d => d.close());
+  if (view.leave) view.leave();
+  app.textContent = '';
+  view = ({ calc, formulas, guide, settings, programs }[page] || home)(arg);
+  document.querySelector('meta[name=theme-color]').content = view.colour || (matchMedia('(prefers-color-scheme: dark)').matches ? '#17191b' : '#dfe2e3');
+  document.body.style.background = view.colour || '';
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', () => { if (!history.state) history.replaceState({ inside: true }, ''); route(); });
+addEventListener('resize', () => view.resize && view.resize());
 
 // ---------- hardware keyboard ----------
 const KEYS = { '*': 'i:×', '/': 'i:÷', '-': 'i:-', '+': 'i:+', '(': 'i:(', ')': 'i:)', '.': 'i:.', ',': 'i:,', '=': 'exe', Enter: 'exe', Backspace: 'del', Escape: 'ac', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '^': 't:pow', '!': 'i:!' };
 addEventListener('keydown', e => {
-  if (document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
-  const focus = document.activeElement; if (e.key === 'Enter' && focus && focus.matches('.key:focus-visible, .name:focus-visible')) return;
+  if (!active || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const focus = document.activeElement; if (e.key === 'Enter' && focus && focus.matches('button:focus-visible')) return;
   const a = /^\d$/.test(e.key) ? `i:${e.key}` : KEYS[e.key]; if (!a || active.m.off) return;
   e.preventDefault(); active.m.act(a); active.paint();
 });
+setInterval(() => { if (active && active.m.top.accepts) { active.m.blink = !active.m.blink; active.paint(); } }, 530);
 
-setInterval(() => units.forEach(x => { if (!x.root.hidden && x.m.top.accepts) { x.m.blink = !x.m.blink; x.paint(); } }), 530);
-addEventListener('resize', fitStage);
-fitStage(); document.fonts.ready.then(fitStage);
+if (!location.hash && prefs.resume && store.get('last')) history.replaceState(null, '', `#/calc/${store.get('last')}`);
+route();
 // Local development skips the cache unless ?sw is in the address.
 if ('serviceWorker' in navigator && (location.hostname !== 'localhost' || location.search === '?sw')) navigator.serviceWorker.register('sw.js');

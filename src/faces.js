@@ -77,4 +77,28 @@ export const PRG = {
     ]),
   ],
 };
-export const FACES = [CW, ES, PRG];
+
+// ---------- high-resolution with MENU and OPTN ----------
+const mx = [139, 302, 466, 630, 794, 957], m5 = [152, 348, 543, 740, 937];
+export const EX = {
+  id: 'ex', name: '991EX', kind: 'Scientific', w: 1092, h: 2348, size: { r: [84, 84], xp: [366, 246], f: [138, 82], n: [160, 107] },
+  lcd: { x: 109, y: 325, w: 874, h: 382, cols: 192, rows: 63, status: 0.16, ink: '#101a16' },
+  font: 'calc', lh: 15, lowerXYZ: true, start: 'calc',
+  keys: [
+    [134, 920, 'r', '', 'shift', 'SHIFT'], [281, 920, 'r', '', 'alpha', null, null, 'ALPHA'], [815, 920, 'r', '', 'mode', 'SETUP', 'setup', null, null, null, 'MENU'], [962, 920, 'r', '', 'on', null, null, null, null, null, 'ON'],
+    [546, 990, 'xp xpu', '', 'up'], [546, 990, 'xp xpl', '', 'left'], [546, 990, 'xp xpr', '', 'right'], [546, 990, 'xp xpd', '', 'down'],
+    [139, 1098, 'f cl', 'OPTN', 'tools', 'QR', 'qr'], [302, 1098, 'f', 'CALC', 'calc', 'SOLVE', 'solve', '=', 'i:='], [794, 1098, 'f', '{int}', 't:int', '{diff}', 't:diff', ':', 'i::'], [957, 1098, 'f cr', '<i class="big">x</i>', 'i:X', '{sum}', 't:sum'],
+    ...grid([1231, 1369, 1500], mx, 'f', [
+      [['{frac}', 't:frac', '{mixed}', 't:mixed'], ['{sqrt}', 't:sqrt', '{cbrt}', 't:cbrt'], ['<i>x</i><sup>2</sup>', 'sq', '<i>x</i><sup>3</sup>', 'i:³', null, null, 'DEC'], ['<i>x</i>{pw}', 'xp', '{nroot}', 't:nroot', null, null, 'HEX'], ['{logb}', 't:logb', '10{pw}', 'ten', null, null, 'BIN'], ['ln', 'nl', '<i>e</i>{pw}', 'exp', null, null, 'OCT']],
+      [['(−)', 'i:neg', 'log', 'i:log(', 'A', 'i:A'], ['° ’ ”', 'dms', 'FACT', 'fact', 'B', 'i:B'], ['<i>x</i><sup>−1</sup>', 'i:⁻¹', '<i>x</i>!', 'i:!', 'C', 'i:C'], ['sin', 'i:sin(', 'sin<sup>−1</sup>', 'i:sin⁻¹(', 'D', 'i:D'], ['cos', 'i:cos(', 'cos<sup>−1</sup>', 'i:cos⁻¹(', 'E', 'i:E'], ['tan', 'i:tan(', 'tan<sup>−1</sup>', 'i:tan⁻¹(', 'F', 'i:F']],
+      [['STO', 'sto', 'RECALL', 'recalllist'], ['ENG', 'eng', '←', 'angeng', '<i>i</i>', 'i:i'], ['(', 'i:(', 'Abs', 't:abs'], [')', 'i:)', ',', 'i:,', '<i>x</i>', 'i:X'], ['S⇔D', 'sd', '{abc}', 'abc', '<i>y</i>', 'i:Y'], ['M+', 'mplus', 'M−', 'mminus', 'M', 'i:M']],
+    ]),
+    ...grid([1659, 1821, 1980, 2142], m5, 'n', [
+      [['7', 'i:7', 'CONST', 'const'], ['8', 'i:8', 'CONV', 'conv'], ['9', 'i:9', 'RESET', 'clr'], ['DEL', 'del', 'INS', 'ins', 'UNDO', 'undo'], ['AC', 'ac', 'OFF', 'off']],
+      [['4', 'i:4'], ['5', 'i:5'], ['6', 'i:6'], ['×', 'i:×', '<i>n</i>P<i>r</i>', 'i:nPr'], ['÷', 'i:÷', '<i>n</i>C<i>r</i>', 'i:nCr']],
+      [['1', 'i:1'], ['2', 'i:2'], ['3', 'i:3'], ['+', 'i:+', 'Pol', 'i:Pol('], ['−', 'i:-', 'Rec', 'i:Rec(']],
+      [['0', 'i:0', 'Rnd', 'i:Rnd('], ['<b>•</b>', 'i:.', 'Ran#', 'i:Ran#', 'RanInt', 'i:RanInt('], ['×10<sup><i>x</i></sup>', 'i:ᴇ', '<i>π</i>', 'i:π', '<i>e</i>', 'i:e'], ['Ans', 'i:Ans', '%', 'i:%'], ['=', 'exe', '≈', 'approx']],
+    ]),
+  ],
+};
+export const FACES = [EX, CW, ES, PRG];

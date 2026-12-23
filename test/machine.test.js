@@ -33,7 +33,7 @@ const make = id => {
 test('every key on every face can be pressed in every state without crashing', () => {
   for (const f of FACES) {
     const m = make(f.id), special = f.keys.filter(k => ['shift', 'alpha'].includes(k[4]));
-    const seedKeys = [[], ['i:1', 'i:+', 'i:2', 'exe'], ['mode'], ['setup'], ['settings'], ['catalog'], ['variable'], ['function'], ['file'], ['fmla']];
+    const seedKeys = [[], ['i:1', 'i:+', 'i:2', 'exe'], ['mode'], ['tools'], ['const'], ['recalllist'], ['setup'], ['settings'], ['catalog'], ['variable'], ['function'], ['file'], ['fmla']];
     for (const seed of seedKeys) for (const pre of [null, ...special]) for (const k of f.keys) {
       m.wipe(); m.off = false; if (f.id === 'cw' && seed.length < 4 && !seed.length) m.open('Calculate');
       if (seed.some(a => !f.keys.some(q => q[4] === a || q[6] === a))) continue;
@@ -44,7 +44,7 @@ test('every key on every face can be pressed in every state without crashing', (
 
 test('every home app and mode opens and survives random keys', () => {
   let seed = 7; const rnd = n => (seed = (seed * 48271) % 2147483647) % n;
-  const apps = { cw: ['Calculate', 'Statistics', 'Distribution', 'Spreadsheet', 'Table', 'Equation', 'Inequality', 'Complex', 'Base-N', 'Matrix', 'Vector', 'Ratio', 'Math Box'], es: ['Statistics', 'Complex', 'Base-N', 'Equation', 'Matrix', 'Table', 'Vector'], prg: ['SD', 'REG', 'PROG', 'Table', 'Equation', 'Matrix'] };
+  const apps = { ex: ['Calculate', 'Complex', 'Base-N', 'Matrix', 'Vector', 'Statistics', 'Distribution', 'Spreadsheet', 'Table', 'Equation', 'Inequality', 'Ratio'], cw: ['Calculate', 'Statistics', 'Distribution', 'Spreadsheet', 'Table', 'Equation', 'Inequality', 'Complex', 'Base-N', 'Matrix', 'Vector', 'Ratio', 'Math Box'], es: ['Statistics', 'Complex', 'Base-N', 'Equation', 'Matrix', 'Table', 'Vector'], prg: ['SD', 'REG', 'PROG', 'Table', 'Equation', 'Matrix'] };
   for (const f of FACES) for (const app of apps[f.id]) for (let run = 0; run < 12; run++) {
     const m = make(f.id); m.open(app); const trail = [app];
     const keys = f.keys.filter(k => !['home', 'on', 'mode'].includes(k[4]));
@@ -130,4 +130,32 @@ test('5800P: sample programs and formulas', () => {
   m.tap('i:1', 'exe', 'i:neg', 'i:5', 'exe', 'i:6', 'exe'); assert.equal(m.top.lines.at(-1).v.r.f, 3);
   m.tap('exe'); assert.equal(m.top.lines.at(-1).v.r.f, 2);
   m.tap('back', 'mode', 'i:1', 'fmla', 'down', 'i:2', 'i:8', 'exe', 'i:7', 'exe', 'i:9', 'exe');
+});
+
+test('991EX: icon menu, OPTN, prompts and memory', () => {
+  const m = make('ex');
+  m.tap('i:sin(', 'i:6', 'i:0', 'i:)', 'exe'); assert.equal(m.out(), '(√3)/(2)');
+  m.tap('sd'); assert.equal(m.out(), '0.8660254038');
+  m.tap('ac', 'i:7', 'exe', 'sto', 'i:A', 'ac', 'recalllist', 'i:A', 'sq', 'exe'); assert.equal(m.out(), '49');
+  m.tap('ac', 'undo', 'exe'); assert.equal(m.out(), '49');
+  m.tap('ac', 'i:X', 'sq', 'calc', 'i:5', 'exe'); assert.equal(m.out(), '25');
+  m.tap('ac', 'i:X', 'sq', 'i:=', 'i:2', 'solve', 'i:1', 'exe'); assert.ok(Math.abs(m.vars.X.r.f - Math.SQRT2) < 1e-9);
+  m.tap('ac', 'ac', 'const', 'i:1', 'i:3', 'exe'); assert.equal(m.out(), '299792458');
+  m.tap('mode', 'i:2', 'i:(', 'i:1', 'i:+', 'i:i', 'i:)', 'sq', 'exe'); assert.equal(m.out(), '2i');
+  m.tap('ac', 'i:2', 'angeng', 'i:6', 'i:0', 'exe'); assert.equal(m.out(), '1+√3i');
+  m.tap('mode', 'i:3', 'xp', 'i:neg', 'i:tan(', 'i:+', 'i:1', 'exe'); assert.equal(m.out(), 'B0');
+  m.tap('i:⁻¹', 'exe'); assert.equal(m.out(), 'C');
+  m.tap('mode', 'i:4', 'i:1', 'i:2', 'i:2'); for (const x of '1234') m.tap(`i:${x}`, 'exe');
+  m.tap('ac', 'tools', 'down', 'down', 'i:1'); assert.equal(m.top.kind, 'matrix');
+  m.tap('ac', 'tools', 'down', 'i:4', 'tools', 'i:3', 'i:)', 'exe'); assert.equal(m.out(), '-2');
+});
+
+test('991EX: statistics, table, equation and inequality', () => {
+  const m = make('ex').tap('mode', 'i:6', 'i:1'); for (const x of '12345') m.tap(`i:${x}`, 'exe');
+  m.tap('tools', 'i:3'); assert.equal(m.top.items[0][1], 3);
+  m.tap('mode', 'i:9', 'i:X', 'sq', 'exe', 'exe', 'exe', 'exe', 'exe'); assert.equal(m.top.o.get(4, 1).r.f, 25);
+  m.tap('mode', 'i:neg', 'i:2', 'i:2', 'i:1', 'exe').type('-5').tap('exe', 'i:6', 'exe', 'exe');
+  assert.deepEqual(m.top.items.slice(0, 2).map(i => i.v.r.f), [3, 2]);
+  m.tap('mode', 'dms', 'i:2', 'i:2', 'i:1', 'exe').type('-5').tap('exe', 'i:6', 'exe', 'exe'); assert.equal(m.top.items.length, 1);
+  m.tap('mode', 'i:⁻¹', 'i:1', 'i:2', 'exe', 'i:4', 'exe', 'i:6', 'exe'); assert.equal(m.top.items[0].v.r.f, 3);
 });

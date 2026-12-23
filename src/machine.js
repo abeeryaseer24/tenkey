@@ -10,6 +10,7 @@ import { CONSTANTS, CONVERSIONS, FORMULAS } from './tables.js';
 import { run, compile } from './program.js';
 const { CalcError } = N;
 
+const hi = m => m.face.lcd.rows === 63, isEx = m => m.face.id === 'ex'; // dot-matrix size; numbered-menu model
 const val = x => num(typeof x === 'number' ? N.fromSigned(x) : x);
 const chars = s => [...String(s)].map(c => (c === '-' ? 'neg' : c));
 const OPS = new Set(['+', '-', '×', '÷', '²', '³', '⁻¹', '!', '%', 'nPr', 'nCr', '∠', '→', '÷R', '•', 'and', 'or', 'xor', 'xnor', '=', '<', '>', '▸t']);
@@ -82,7 +83,7 @@ const fit = (f, n) => { // decimal squeezed into n characters
 };
 const errorLines = (m, e) => {
   const lib = e instanceof CalcError ? e.message : 'Math ERROR';
-  return m.face.id === 'cw' ? [lib, '', '[AC]   :Cancel', '[<][>] :Goto'] : [lib, '[AC]  :Cancel', '[←][→]:Goto'];
+  return hi(m) ? [lib, '', '[AC]   :Cancel', '[<][>] :Goto'] : [lib, '[AC]  :Cancel', '[←][→]:Goto'];
 };
 const varsIn = row => {
   const s = new Set();
@@ -102,7 +103,7 @@ class Screen {
 
 export class Menu extends Screen {
   constructor(title, items, opt = {}) { super(); this.title = title; this.items = items; this.sel = 0; this.opt = opt; }
-  per(m) { return m.face.id === 'cw' ? 4 : this.opt.cols === 1 || this.items.some(i => textW(i[0], 'main') > 36) ? 4 : 8; }
+  per(m) { return hi(m) ? 4 : this.opt.cols === 1 || this.items.some(i => textW(i[0], 'main') > 36) ? 4 : 8; }
   key(a, m) {
     const n = this.items.length, cw = m.face.id === 'cw', per = this.per(m);
     const go = i => {
@@ -141,12 +142,14 @@ export class Menu extends Screen {
       return;
     }
     const per = this.per(m), page = Math.floor(this.sel / per);
+    if (hi(m)) { this.items.slice(page * 4, page * 4 + 4).forEach((it, i) => l.text(2, 2 + i * 15, `${i + 1}:${it[0]}`, 'menu')); this.arrows(l, page > 0, (page + 1) * 4 < this.items.length); return; }
     this.items.slice(page * per, page * per + per).forEach((it, i) => {
       const two = per === 8, x = two && i % 2 ? 48 : 0, y = (two ? i >> 1 : i) * 8;
       l.text(x, y, `${i + 1}:${it[0]}`);
     });
   }
-  status(m) { const per = this.per(m); return m.face.id !== 'cw' && this.items.length > per ? ['▼▲'] : []; }
+  arrows(l, up, down) { if (up) l.text(186, 2, '▲'); if (down) l.text(186, 53, '▼'); }
+  status(m) { const per = this.per(m); return !hi(m) && this.items.length > per ? ['▼▲'] : []; }
 }
 
 const HOME = [
@@ -191,6 +194,46 @@ class Home extends Screen {
   }
 }
 
+// The numbered icon menu behind the MENU key.
+const EX_APPS = ['Calculate', 'Complex', 'Base-N', 'Matrix', 'Vector', 'Statistics', 'Distribution', 'Spreadsheet', 'Table', 'Equation', 'Inequality', 'Ratio'];
+class IconMenu extends Screen {
+  constructor() { super(); this.sel = 0; }
+  enter(m) { this.sel = Math.max(0, EX_APPS.indexOf(m.app)); }
+  key(a, m) {
+    const n = EX_APPS.length, go = i => { m.pop(); m.open(EX_APPS[i]); };
+    const code = /^i:[1-9]$/.test(a) ? Number(a[2]) - 1 : { 'i:neg': 9, dms: 10, 'i:⁻¹': 11, 'i:A': 9, 'i:B': 10, 'i:C': 11 }[a];
+    if (code !== undefined) go(code);
+    else if (a === 'left') this.sel = (this.sel + n - 1) % n; else if (a === 'right') this.sel = (this.sel + 1) % n;
+    else if (a === 'up') this.sel = Math.max(this.sel % 4, this.sel - 4); else if (a === 'down') this.sel = Math.min(8 + (this.sel % 4), this.sel + 4);
+    else if (a === 'exe') go(this.sel);
+    else if (a === 'ac') m.pop();
+    else return !['setup', 'on', 'off'].includes(a);
+    return true;
+  }
+  draw(l) {
+    const row = this.sel >> 2, top = this.sel > 7 ? 1 : 0;
+    EX_APPS.slice(top * 4, top * 4 + 8).forEach((name, i) => {
+      const x = (i % 4) * 47 + 1, y = (i >> 2) * 23, sub = new LCD(60, 14), o = Object.create(sub);
+      ['rect', 'px', 'box', 'text', 'art'].forEach(k => { o[k] = (a, b, ...r) => LCD.prototype[k].call(sub, a + 19, b, ...r); });
+      HOME.find(h => h[0] === name)[1](o);
+      sub.b.forEach((v, k) => { if (v) l.px(x - 12 + (k % 60), y + 2 + Math.floor(k / 60)); });
+      l.box(x, y, 45, 22);
+      const no = (top * 4 + i + 1).toString(16).toUpperCase(); l.rect(x + 38, y + 14, 6, 7, 0); l.text(x + 40, y + 15, no, 'small');
+      if (top * 4 + i === this.sel) l.invert(x + 1, y + 1, 43, 20);
+    });
+    l.rect(190, row * 21, 1, 20);
+    l.text(2, 49, `${(this.sel + 1).toString(16).toUpperCase()}:${EX_APPS[this.sel] === 'Equation' ? 'Equation/Func' : EX_APPS[this.sel]}`, 'menu');
+  }
+}
+class VarList extends Screen { // RECALL: every variable, picked by its letter
+  key(a, m) { m.pop(); if (a.startsWith('recall:')) m.act(`i:${a.slice(7)}`); return !m.isGlobal(a); }
+  draw(l, m) {
+    ['A', 'B', 'C', 'D', 'E', 'F', 'M', 'X', 'Y'].forEach((v, i) => {
+      const x = m.vars[v], t = !x ? '0' : isReal(x) ? fit(x.r.f, 9) : `${fit(x.r.f, 4)}+${fit(x.i.f, 3)}i`;
+      l.text(2 + (i % 2) * 96, 1 + (i >> 1) * 12, `${m.show(v)}=${t}`, 'tall');
+    });
+  }
+}
 const APPROX = new Set(['dec']);
 class Calc extends Screen {
   constructor(kind = 'comp') { super(); this.kind = kind; this.ed = new Editor(); this.res = null; this.err = null; this.h = -1; this.base = 10; this.typing = true; }
@@ -206,7 +249,9 @@ class Calc extends Screen {
     row.forEach(t => (t === ':' ? parts.push([]) : parts[parts.length - 1].push(t)));
     this.queue = parts.filter(p => p.length); this.row = row;
     this.next(m, how);
-    m.history.unshift({ row, kind: this.kind }); m.history.length = Math.min(m.history.length, 30); this.h = 0;
+    if (this.typing) return; // a matrix or vector answer opens its own screen
+    let out = null; try { out = this.err ? null : this.resultRow(m); } catch { /* not shown */ }
+    m.history.unshift({ row, kind: this.kind, base: this.base, out }); m.history.length = Math.min(m.history.length, 100); this.h = 0; m.save();
   }
   next(m, how) {
     const part = this.queue.shift(), env = this.env(m);
@@ -231,16 +276,19 @@ class Calc extends Screen {
       return !['mode', 'home', 'on', 'off', 'setup', 'settings'].includes(a);
     }
     const shown = !this.typing && this.res;
+    if (a === 'undo') { if (this.last) { const v = this.ed.value(); this.edit(); this.ed.load(this.last); this.last = v; } return true; }
+    if (a === 'ac' || a === 'del') this.last = this.ed.value();
+    if (a === 'angeng') a = this.kind === 'cplx' ? 'i:∠' : 'engb';
     if (a === 'ac') { this.edit(); this.ed.load([]); this.h = -1; return true; }
     if (a === 'exe' || a === 'ok' || a === 'approx') {
       if (shown && this.queue && this.queue.length) this.next(m); else this.compute(m, a === 'approx' ? 'dec' : null);
       return true;
     }
     if (this.kind === 'base') {
-      const b = { sq: 10, xp: 16, lg: 2, nl: 8 }[a];
+      const b = { sq: 10, xp: 16, lg: 2, nl: 8, ...(isEx(m) ? { 't:pow': 16, 't:logb': 2 } : {}) }[a];
       if (b) { this.setBase(b, m); return true; }
-      const hex = { 'i:neg': 'A', dms: 'B', hyp: 'C', 'i:sin(': 'D', 'i:cos(': 'E', 'i:tan(': 'F' }[a];
-      if (this.base === 16 && hex && m.face.id !== 'cw' && !(m.face.id === 'prg' && a === 'i:neg')) { if (shown) { this.ed.load([]); this.edit(); } this.ed.put(`h${hex}`); return true; }
+      const hex = { 'i:neg': 'A', dms: 'B', hyp: 'C', 'i:⁻¹': 'C', 'i:sin(': 'D', 'i:cos(': 'E', 'i:tan(': 'F' }[a];
+      if (this.base === 16 && hex && m.face.id !== 'cw' && !(isEx(m) && a === 'hyp') && !(m.face.id === 'prg' && a === 'i:neg')) { if (shown) { this.ed.load([]); this.edit(); } this.ed.put(`h${hex}`); return true; }
       const pr = { 'i:i': 'A', 't:frac': 'B', dms: 'C' }[a];
       if (this.base === 16 && m.face.id === 'prg' && pr) { if (shown) { this.ed.load([]); this.edit(); } this.ed.put(`h${pr}`); return true; }
       if (!/^i:(\d|[A-Z]|[-+×÷()]|neg|Ans|and|or|xor|xnor|Not\(|neg\()$|^(del|left|right|up|down)$/.test(a)) return !m.isGlobal(a);
@@ -313,7 +361,7 @@ class Calc extends Screen {
   draw(l, m) {
     if (this.err) { errorLines(m, this.err).forEach((s, i) => l.text(1, i * m.face.lh + 1, s, m.face.font)); return; }
     const f = m.face.font;
-    drawEditor(l, m, this.ed, 1, m.face.id === 'cw' ? 1 : 0, l.w - 1, l.h, f, this.typing);
+    drawEditor(l, m, this.ed, 1, hi(m) ? 1 : 0, l.w - 1, l.h, f, this.typing);
     if (!this.typing && this.res) {
       const row = this.resultRow(m);
       if (this.res.t === 'b' && row.length > 16 && l.w < 100) { l.rect(0, 14, l.w, 17, 0); l.right(15, row.slice(0, row.length - 16), 'main'); l.right(23, row.slice(-16), 'main'); } else drawRowRight(l, m, row, f, l.h, true);
@@ -352,7 +400,7 @@ class Prompt extends Screen {
     if (this.err) { if (['ac', 'left', 'right'].includes(a)) this.err = null; return true; }
     if (a === 'exe' || a === 'ok') {
       try {
-        if (f.expr) { if (this.en.ed.empty) return true; const r = this.en.ed.value(); parse(r); f.val = r; } else if (this.en.on) f.val = this.en.take(m);
+        if (f.expr) { const r = this.en.ed.value(); if (!r.length && !f.opt) return true; if (r.length) parse(r); f.val = r; } else if (this.en.on) f.val = this.en.take(m);
         if (this.i < this.f.length - 1) { this.i++; this.begin(); } else this.done(this.f.map(x => x.val), m, this);
       } catch (e) { this.err = e; }
       return true;
@@ -365,7 +413,7 @@ class Prompt extends Screen {
   }
   draw(l, m) {
     if (this.err) { errorLines(m, this.err).forEach((s, i) => l.text(1, i * m.face.lh + 1, s, m.face.font)); return; }
-    const f = this.f[this.i], font = m.face.font, y0 = m.face.id === 'cw' ? 2 : 0;
+    const f = this.f[this.i], font = m.face.font, y0 = hi(m) ? 2 : 0;
     const lw = f.expr ? l.text(1, y0, f.label + '=', font) : (l.text(1, y0, f.label + (f.note ? '' : '?'), font), 1);
     if (f.expr) drawEditor(l, m, this.en.ed, lw, y0, l.w - lw, l.h - y0, font);
     else if (this.en.on) drawEditor(l, m, this.en.ed, 1, m.face.lh + 1, l.w - 1, l.h - m.face.lh - 1, font);
@@ -379,10 +427,13 @@ class Form extends Screen {
   get accepts() { return true; }
   key(a, m) {
     if (this.err) { this.err = null; return true; }
-    const n = this.f.length + 1, f = this.f[this.sel];
+    const ex = isEx(m), n = this.f.length + (ex ? 0 : 1), f = this.f[this.sel];
     if (a === 'exe' || a === 'ok') {
       try {
-        if (this.en.on) { f.val = f.expr ? this.en.ed.value() : this.en.take(m); if (f.expr) parse(f.val); this.en.on = false; this.sel++; } else if (this.sel === n - 1) this.done(this.f.map(x => x.val), m, this); else if (f.expr) this.en.open(f.val || []); else this.sel++;
+        if (ex) {
+          if (this.en.on) f.val = this.en.take(m);
+          if (this.sel === n - 1) this.done(this.f.map(x => x.val), m, this); else this.sel++;
+        } else if (this.en.on) { f.val = f.expr ? this.en.ed.value() : this.en.take(m); if (f.expr) parse(f.val); this.en.on = false; this.sel++; } else if (this.sel === n - 1) this.done(this.f.map(x => x.val), m, this); else if (f.expr) this.en.open(f.val || []); else this.sel++;
       } catch (e) { this.err = e; }
       return true;
     }
@@ -390,13 +441,13 @@ class Form extends Screen {
     if (f && this.en.key(a, m)) return true;
     if (this.en.on) return !m.isGlobal(a);
     if (a === 'up') this.sel = (this.sel + n - 1) % n; else if (a === 'down') this.sel = (this.sel + 1) % n;
-    else if (a === 'back') m.pop();
+    else if (a === 'back' || (ex && a === 'ac')) m.pop();
     else return !m.isGlobal(a);
     return true;
   }
   draw(l, m) {
     if (this.err) { errorLines(m, this.err).slice(0, 1).forEach((s, i) => l.text(1, i * 15 + 1, s, 'tall')); return; }
-    const n = this.f.length + 1, top = Math.max(0, Math.min(this.sel - 2, n - 4));
+    const n = this.f.length + (isEx(m) ? 0 : 1), top = Math.max(0, Math.min(this.sel - 2, n - 4));
     for (let i = top; i < Math.min(n, top + 4); i++) {
       const y = 2 + (i - top) * 15, f = this.f[i];
       if (!f) { l.center(y + 1, this.button, 'menu'); if (this.sel === i) l.invert(40, y - 1, 112, 14); continue; }
@@ -411,7 +462,7 @@ class Form extends Screen {
     if (n > 4) { const h = Math.round(240 / n); l.rect(189, Math.round((60 - h) * (top / (n - 4))) + 1, 1, h); }
   }
 }
-const ask = (m, fields, done, button) => m.push(m.face.id === 'cw' ? new Form(fields, done, button) : new Prompt(fields, done));
+const ask = (m, fields, done, single) => m.push(hi(m) && !(single && isEx(m)) ? new Form(fields, done) : new Prompt(fields, done));
 
 class Results extends Screen { // items: {label, v} or {label, row} or {text}
   constructor(items, end) { super(); this.items = items; this.i = 0; this.end = end; this.how = 'std'; }
@@ -430,7 +481,7 @@ class Results extends Screen { // items: {label, v} or {label, row} or {text}
   draw(l, m) {
     const it = this.items[this.i], f = m.face.font;
     if (it.text) { [].concat(it.text).forEach((s, i) => l.text(1, 2 + i * m.face.lh, s, f)); return; }
-    l.text(1, m.face.id === 'cw' ? 2 : 0, it.label + '=', f);
+    l.text(1, hi(m) ? 2 : 0, it.label + '=', f);
     drawRowRight(l, m, it.row || F.valueRow(it.v, m.set.fmt, this.how, { polar: m.set.polar, angle: m.set.angle }), f, l.h);
   }
   status() { return this.items.length > 1 ? ['▼▲', 'Math'] : ['Math']; }
@@ -447,7 +498,7 @@ class List extends Screen { // compact label=value list
     return true;
   }
   draw(l, m) {
-    const f = m.face.id === 'cw' ? 'tall' : 'main';
+    const f = hi(m) ? 'tall' : 'main';
     this.items.slice(this.top, this.top + 4).forEach(([k, v], i) => {
       const y = i * m.face.lh + (f === 'tall' ? 3 : 0), x = l.text(2, y, k, f);
       l.text(x, y, '=', f); l.right(y, fit(v, Math.min(12, Math.floor((l.w - x - 12) / 6))), f, l.w - 6);
@@ -487,7 +538,7 @@ class Grid extends Screen {
   }
   draw(l, m) {
     if (this.err) { errorLines(m, this.err).slice(0, 1).forEach(s => l.text(1, 1, s, m.face.font)); return; }
-    const o = this.o, cw = m.face.id === 'cw', lh = cw ? 10 : 8, foot = cw ? 13 : 8, vis = Math.floor((l.h - foot + (cw ? 0 : 1)) / lh) - 1;
+    const o = this.o, cw = hi(m), lh = cw ? 10 : 8, foot = cw ? 13 : 8, vis = Math.floor((l.h - foot + (cw ? 0 : 1)) / lh) - 1;
     const maxc = cw ? 4 : 3, nc = Math.min(maxc, o.cols.length), hw = o.rowNames === false ? 0 : 14, W = Math.min(cw ? 58 : 40, Math.floor((l.w - hw - 1) / nc)), n = Math.floor((W - 3) / 6);
     if (this.r < this.tr) this.tr = this.r; if (this.r >= this.tr + vis) this.tr = this.r - vis + 1;
     if (this.c < this.tc) this.tc = this.c; if (this.c >= this.tc + nc) this.tc = this.c - nc + 1;
@@ -521,17 +572,19 @@ class Grid extends Screen {
 class Message extends Screen {
   constructor(lines) { super(); this.lines = lines; }
   key(a, m) { if (m.isGlobal(a)) return false; m.pop(); return true; }
-  draw(l, m) { this.lines.forEach((s, i) => l.text(2, 1 + i * m.face.lh, s, m.face.id === 'cw' ? 'menu' : 'main')); }
+  draw(l, m) { this.lines.forEach((s, i) => l.text(2, 1 + i * m.face.lh, s, hi(m) ? 'menu' : 'main')); }
 }
 class Pick extends Screen { // numeric pick such as "Fix 0~9?"
   constructor(title, digits, done) { super(); this.t = title; this.n = digits; this.done = done; this.s = ''; }
   key(a, m) {
-    if (/^i:\d$/.test(a)) { this.s += a[2]; if (this.s.length === this.n) this.done(Number(this.s), m); return true; }
+    if (/^i:\d$/.test(a)) { this.s += a[2]; if (this.s.length === this.n) { const n = Number(this.s); this.s = ''; this.done(n, m); } return true; }
     if (a === 'ac' || a === 'back') { m.pop(); return true; }
     return !m.isGlobal(a);
   }
   draw(l, m) { [].concat(this.t).forEach((s, i) => l.text(1, i * m.face.lh, s, m.face.font)); l.text(l.w - 30, l.h - FONTS[m.face.font].h, `[${this.s.padEnd(this.n, '_')}]`, m.face.font); }
 }
+
+const pickN = (lines, lo, up, go) => new Pick([].concat(lines, `Select ${lo}~${up}`), 1, (n, m) => { if (n >= lo && n <= up) go(n, m); });
 
 // ---------- CALC and SOLVE ----------
 class CalcPrompt extends Screen {
@@ -541,7 +594,7 @@ class CalcPrompt extends Screen {
     m.pop();
     const go = mm => { this.calc.edit(); this.calc.ed.load(this.row); this.calc.compute(mm); };
     if (!vs.length) { go(m); return; }
-    ask(m, vs.map(v => ({ label: m.show(v), val: m.vars[v] || val(0) })), (vals, mm) => { vs.forEach((v, i) => { mm.vars[v] = vals[i]; }); mm.pop(); go(mm); mm.save(); });
+    ask(m, vs.map(v => ({ label: m.show(v), val: m.vars[v] || val(0) })), (vals, mm) => { vs.forEach((v, i) => { mm.vars[v] = vals[i]; }); mm.pop(); go(mm); mm.save(); }, true);
   }
 }
 function startSolve(m, row) {
@@ -555,7 +608,7 @@ function startSolve(m, row) {
     const res = newton(x => { env.vars[target] = num(N.flt(x)); return real(evaluate(l, env)).f - real(evaluate(r, env)).f; }, real(vals[vals.length - 1]).f);
     mm.vars[target] = val(res.x); mm.ans(val(res.x)); mm.pop();
     mm.push(new Results([{ label: m.show(target), v: val(res.x) }, { label: 'L-R', v: val(res.lr) }])); mm.save();
-  });
+  }, true);
 }
 
 // ---------- modes ----------
@@ -571,15 +624,16 @@ function matrixGrid(m, name, readonly) {
 function defineMatrix(m, name) {
   const make = (r, c) => mm => { mm.mats[name] = name[0] === 'V' ? vct([...Array(c)].map(() => val(0))) : mat([...Array(r)].map(() => [...Array(c)].map(() => val(0)))); mm.closeMenus(); mm.push(matrixGrid(mm, name)); };
   if (name[0] === 'V') return m.push(new Menu('', [['2 Dimension', make(1, 2)], ['3 Dimension', make(1, 3)]], { cols: 1 }));
+  if (isEx(m)) return m.push(pickN('Number of Rows?', 1, 4, (r, x) => x.push(pickN('Number of Columns?', 1, 4, (c, y) => make(r, c)(y)))));
   if (m.face.id === 'cw') return m.push(new Menu('', [1, 2, 3, 4].map(r => [`${r} Row${r > 1 ? 's' : ''}`, mm => mm.push(new Menu('', [1, 2, 3, 4].map(c => [`${r}×${c}`, make(r, c)])))])));
   return m.push(new Menu('', [[3, 3], [3, 2], [3, 1], [2, 3], [2, 2], [2, 1], [1, 3], [1, 2], [1, 1]].map(([r, c]) => [`${r}×${c}`, make(r, c)])));
 }
-const matNames = (m, k) => (m.face.id === 'cw' ? 'ABCD' : 'ABC').split('').map(c => `${k}${c}`);
+const matNames = (m, k) => (hi(m) ? 'ABCD' : 'ABC').split('').map(c => `${k}${c}`);
 const matMenu = (m, k) => {
   const names = matNames(m, k), pick = f => mm => mm.push(new Menu('', names.map(n => [n, x => f(x, n)]), { cols: 1 }));
-  const items = [[m.face.id === 'cw' ? 'Define' : 'Dim', pick(defineMatrix)], [m.face.id === 'cw' ? 'Edit' : 'Data', pick((x, n) => { if (!x.mats[n]) return defineMatrix(x, n); x.closeMenus(); return x.push(matrixGrid(x, n)); })],
+  const items = [[isEx(m) ? (k === 'Mat' ? 'Define Matrix' : 'Define Vector') : hi(m) ? 'Define' : 'Dim', pick(defineMatrix)], [isEx(m) ? (k === 'Mat' ? 'Edit Matrix' : 'Edit Vector') : hi(m) ? 'Edit' : 'Data', pick((x, n) => { if (!x.mats[n]) return defineMatrix(x, n); x.closeMenus(); return x.push(matrixGrid(x, n)); })],
     ...names.map(n => [n, `i:${n}`]), [`${k}Ans`, `i:${k}Ans`]];
-  return new Menu('', k === 'Mat' ? [...items, ['det', 'i:det('], ['Trn', 'i:Trn('], ['Idn', 'i:Idn(']] : [...items, ['Dot', 'i:•'], ['Angle', 'i:Angle('], ['UnitV', 'i:UnitV(']]);
+  return new Menu('', k === 'Mat' ? [...items, ...(isEx(m) ? [['Determinant', 'i:det('], ['Transposition', 'i:Trn('], ['Identity', 'i:Idn(']] : [['det', 'i:det('], ['Trn', 'i:Trn('], ['Idn', 'i:Idn(']])] : [...items, [isEx(m) ? 'Dot Product' : 'Dot', 'i:•'], ['Angle', 'i:Angle('], [isEx(m) ? 'Unit Vector' : 'UnitV', 'i:UnitV(']]);
 };
 function openMatrix(m, k) {
   m.root(new Calc(k === 'Mat' ? 'matrix' : 'vector'));
@@ -592,12 +646,12 @@ function openStat(m, preset) {
     mm.closeMenus(); mm.root(new Calc('stat')); mm.push(statGrid(mm));
   };
   if (preset === 0) return pick(0)(m);
-  const names = m.face.id === 'cw' ? ['1-Variable', '2-Var y=a+bx', '2-Var y=a+bx+cx²', '2-Var y=a+b•ln(x)', '2-Var y=a•e^(bx)', '2-Var y=a•b^x', '2-Var y=a•x^b', '2-Var y=a+b/x'] : REG;
+  const names = hi(m) ? ['1-Variable', '2-Var y=a+bx', '2-Var y=a+bx+cx²', '2-Var y=a+b•ln(x)', '2-Var y=a•e^(bx)', '2-Var y=a•b^x', '2-Var y=a•x^b', '2-Var y=a+b/x'].map(t => (isEx(m) ? t.replace('2-Var ', '') : t)) : REG;
   const items = names.map((n, i) => [n, pick(i)]);
   return m.push(new Menu('', preset === 1 ? items.slice(1) : items, { cols: 1 }));
 }
 function statGrid(m) {
-  const S = m.stat, cols = [m.face.id === 'cw' ? 'x' : 'X', ...(S.type ? [m.face.id === 'cw' ? 'y' : 'Y'] : []), ...(m.set.freq ? ['Freq'] : [])];
+  const S = m.stat, cols = [hi(m) ? 'x' : 'X', ...(S.type ? [hi(m) ? 'y' : 'Y'] : []), ...(m.set.freq ? ['Freq'] : [])];
   const idx = c => (c === 0 ? 0 : S.type && c === 1 ? 1 : 2);
   return new Grid({
     cols, tag: 'STAT', down: true, rows: () => Math.min(160, S.rows.length + 1),
@@ -605,14 +659,22 @@ function statGrid(m) {
     set: (r, c, v) => { if (!S.rows[r]) S.rows[r] = [0, 0, 1]; S.rows[r][idx(c)] = real(v).f; },
     del: r => S.rows.splice(r, 1),
     done: (mm) => (mm.face.id === 'cw' ? mm.push(statResults(mm)) : mm.pop()),
-    tools: mm => mm.push(statResults(mm)),
+    tools: mm => mm.push(isEx(mm) ? exStat(mm, true) : statResults(mm)),
   });
 }
 const ONE_V = ['x̄', 'Σx', 'Σx²', 'σx', 'sx', 'n', 'minX', 'Q₁', 'Med', 'Q₃', 'maxX'], TWO_V = ['x̄', 'Σx', 'Σx²', 'σx', 'sx', 'n', 'ȳ', 'Σy', 'Σy²', 'σy', 'sy', 'Σxy', 'minX', 'maxX', 'minY', 'maxY'];
-function statResults() {
-  const list = names => mm => {
+const statList = names => mm => {
     try { const g = stats(mm.stat.rows, mm.stat.type); mm.closeMenus(); mm.push(new List(names.map(n => [mm.show(n), g(n)]))); } catch (e) { mm.closeMenus(); mm.push(new Message([e.message])); }
-  };
+};
+const regNames = t => (t === 2 ? ['ra', 'rb', 'rc'] : ['ra', 'rb', 'rr']);
+const exStat = (m, grid) => { // OPTN in the Statistics app
+  const t = m.stat.type, long = { Sum: 'Summation', Var: 'Variable', Reg: 'Regression', Distr: 'Norm Dist', MinMax: 'Min/Max' };
+  return new Menu('', [['Select Type', mm => { mm.closeMenus(); openStat(mm); }], [grid ? 'Statistics Calc' : 'Data', mm => { mm.closeMenus(); if (grid) mm.pop(); else mm.push(statGrid(mm)); }],
+    [t ? '2-Variable Calc' : '1-Variable Calc', statList(t ? TWO_V : ONE_V)], ...(t ? [['Regression Calc', statList(regNames(t))]] : []),
+    ...(grid ? [] : statMenu(m).items.slice(2).map(([n, f]) => [long[n], f]))]);
+};
+function statResults() {
+  const list = statList;
   return new Menu('', [['1-Var Results', list(ONE_V)], ['2-Var Results', (mm) => (mm.stat.type ? list(TWO_V)(mm) : list(ONE_V)(mm))],
     ['Reg Results', mm => (mm.stat.type ? list(mm.stat.type === 2 ? ['ra', 'rb', 'rc'] : ['ra', 'rb', 'rr'])(mm) : (mm.closeMenus(), mm.push(new Message(['1-Variable data has', 'no regression']))))],
     ['Statistics Calc', mm => { mm.root(new Calc('stat')); }], ['Clear All Data', mm => { mm.stat.rows.length = 0; mm.save(); mm.closeMenus(); }]]);
@@ -649,6 +711,10 @@ const showPoly = m => A => {
 const polyGrid = (m, d) => coefGrid(m, 1, 'abcde'.slice(0, d + 1).split(''), 'EQN', showPoly(m));
 const simulGrid = (m, n) => coefGrid(m, n, [...'abcde'.slice(0, n + 1)], 'EQN', showSimul(n));
 function openEqn(m) {
+  if (isEx(m)) {
+    m.root(new Menu('', [['Simul Equation', mm => mm.push(pickN(['Simul Equation', 'Number of Unknowns?'], 2, 4, (n, x) => x.push(simulGrid(x, n))))],
+      ['Polynomial', mm => mm.push(pickN(['Polynomial', 'Degree?'], 2, 4, (n, x) => x.push(polyGrid(x, n))))]], { root: true })); return;
+  }
   if (m.face.id !== 'cw') {
     const a = m.face.id === 'es' ? ['anX+bnY=cn', 'anX+bnY+cnZ=dn', 'aX²+bX+c=0', 'aX³+bX²+cX+d=0'] : ['anX+bnY=cn', 'anX+..cnZ=dn', 'anX+..dnT=en', 'aX²+bX+c=0', 'aX³+..+d=0'];
     const g = m.face.id === 'es' ? [x => simulGrid(x, 2), x => simulGrid(x, 3), x => polyGrid(x, 2), x => polyGrid(x, 3)] : [x => simulGrid(x, 2), x => simulGrid(x, 3), x => simulGrid(x, 4), x => polyGrid(x, 2), x => polyGrid(x, 3)];
@@ -661,12 +727,13 @@ function openEqn(m) {
   ], { root: true }));
 }
 function openInequality(m) {
-  m.root(new Menu('', [2, 3, 4].map(d => [`Degree ${d}`, mm => mm.push(new Menu('', ['>', '<', '≥', '≤'].map(t => [`${['', '', 'ax²+bx+c', 'ax³+bx²+cx+d', 'ax^4+…+e'.replace('…', '..')][d]}${t}0`, x => x.push(coefGrid(x, 1, 'abcde'.slice(0, d + 1).split(''), 'INEQ', A => {
+  const types = d => mm => mm.push(new Menu('', ['>', '<', '≥', '≤'].map(t => [`${['', '', 'ax²+bx+c', 'ax³+bx²+cx+d', 'ax^4+…+e'.replace('…', '..')][d]}${t}0`, x => x.push(coefGrid(x, 1, 'abcde'.slice(0, d + 1).split(''), 'INEQ', A => {
     const s = inequality(A[0], t), le = t === '≥' || t === '≤' ? '≤' : '<', n = v => F.numRow(v, x.set.fmt);
     if (!s.length) return new Message(['No Solution']);
     if (!s[0][0] && !s[0][1]) return new Message(['All Real Numbers']);
-    return new Results(s.map(([lo, hi], i) => ({ label: s.length > 1 ? `Part ${i + 1}` : 'Solution', row: lo && hi && lo === hi ? ['X', '=', ...n(lo)] : !lo ? ['X', le, ...n(hi)] : !hi ? [...n(lo), le, 'X'] : [...n(lo), le, 'X', le, ...n(hi)] })));
-  }))])))]), { root: true }));
+    return new Results(s.map(([lo, up], i) => ({ label: s.length > 1 ? `Part ${i + 1}` : 'Solution', row: lo && up && lo === up ? ['X', '=', ...n(lo)] : !lo ? ['X', le, ...n(up)] : !up ? [...n(lo), le, 'X'] : [...n(lo), le, 'X', le, ...n(up)] })));
+  }))])));
+  m.root(isEx(m) ? pickN(['Polynomial', 'Inequality Degree?'], 2, 4, (d, x) => types(d)(x)) : new Menu('', [2, 3, 4].map(d => [`Degree ${d}`, types(d)]), { root: true }));
 }
 function openTable(m) {
   const X = m.show('X'), T = m.table, cw = m.face.id === 'cw';
@@ -679,7 +746,7 @@ function openTable(m) {
     mm.push(new Grid({ cols: [X, `f(${X})`, ...(g && g.length ? [`g(${X})`] : [])], rows: () => n, get: (r, c) => data[r][c], readonly: true, tag: null, done: q => q.pop() }));
   };
   const range = (f, g) => (_, mm) => ask(mm, ['Start', 'End', 'Step'].map((l, i) => ({ label: l, val: T.range[i] })), (v, x) => { T.range = v; x.save(); build(f, g, v, x); });
-  const exprs = [{ label: `f(${X})`, expr: true, val: T.f }, ...(cw || m.set.gx ? [{ label: `g(${X})`, expr: true, val: T.g }] : [])];
+  const exprs = [{ label: `f(${X})`, expr: true, val: T.f }, ...(cw || m.set.gx ? [{ label: `g(${X})`, expr: true, opt: true, val: T.g }] : [])];
   const s = cw ? new Form(exprs, ([f, g], mm) => { if (!f || !f.length) throw new CalcError('Syntax'); T.f = f; T.g = g; range(f, g)(null, mm); }, 'Set Range') : new Prompt(exprs, ([f, g], mm) => { T.f = f; T.g = g; range(f, g)(null, mm); });
   m.root(s);
 }
@@ -875,6 +942,10 @@ const progMenu = () => new Menu('', [['NEW', m => m.push(new ProgName())], ['RUN
 const words = (...w) => w.map(x => [x.trim(), `i:${x}`]);
 const HYP = ['sinh(', 'cosh(', 'tanh(', 'sinh⁻¹(', 'cosh⁻¹(', 'tanh⁻¹('];
 const push = (t, items, o) => [t, m => m.push(new Menu('', items, o))];
+const kNo = n => `i:k${String(n).padStart(2, '0')}`, cNo = n => `i:c${String(n).padStart(2, '0')}`;
+const CONST_EX = [['Universal', 6, 9, 28, 32, 33, 37, 39], ['Electromagnetic', 7, 8, 23, 34, 36], ['Atomic&Nuclear', 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21], ['Physico-Chem', 17, 22, 24, 25, 26, 27, 29, 30, 31], ['Adopted Values', 35, 40], ['Other', 38]];
+const CONV_EX = [['Length', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 17, 18], ['Area', 11, 12], ['Volume', 13, 14, 15, 16], ['Mass', 21, 22, 23, 24], ['Velocity', 19, 20], ['Pressure', 25, 26, 27, 28, 31, 32, 35, 36], ['Energy', 33, 34, 39, 40], ['Power', 29, 30], ['Temperature', 37, 38]];
+const exPick = (list, name, code) => list.map(([t, ...n]) => push(t, n.map(i => [name(i), code(i)])));
 const constMenu = () => CONSTANTS.map((c, i) => [`${String(i + 1).padStart(2, '0')} ${c[2]}`, `i:k${String(i + 1).padStart(2, '0')}`]);
 const convMenu = () => CONVERSIONS.map((c, i) => [c[0], `i:c${String(i + 1).padStart(2, '0')}`]);
 
@@ -912,6 +983,26 @@ const SETTINGS = [
   push('Statistics', [['Frequency On', setKey('freq', true), isSet('freq', true)], ['Frequency Off', setKey('freq', false), isSet('freq', false)]]),
   push('Reset', resetItems),
 ];
+const onOff = k => [['On', setKey(k, true)], ['Off', setKey(k, false)]];
+const SETUP_EX = [
+  push('Input/Output', [['MathI/MathO', setKey('out', 'math')], ['MathI/DecimalO', setKey('out', 'line')]]),
+  push('Angle Unit', [['Degree', setKey('angle', 'D')], ['Radian', setKey('angle', 'R')], ['Gradian', setKey('angle', 'G')]]),
+  push('Number Format', [['Fix', fmtPick('fix')], ['Sci', fmtPick('sci')], ['Norm', m => m.push(pickN('Norm', 1, 2, (n, x) => setFmtN('norm')(n, x)))]]),
+  push('Fraction Result', [['ab/c', setKey('frac', 'mixed')], ['d/c', setKey('frac', 'improper')]]),
+  push('Complex', [['a+bi', setKey('polar', false)], ['r∠θ', setKey('polar', true)]]),
+  push('Statistics', [['Frequency On', setKey('freq', true)], ['Frequency Off', setKey('freq', false)]]),
+  push('Table', [['f(x)', setKey('gx', false)], ['f(x),g(x)', setKey('gx', true)]]),
+  push('Verify', onOff('verify')),
+];
+const ENGSYM = ['m', 'μ', 'n', 'p', 'f', 'k', 'M', 'G', 'T', 'P'].map((c, i) => [`${c} (${['milli', 'micro', 'nano', 'pico', 'femto', 'kilo', 'mega', 'giga', 'tera', 'peta'][i]})`, `i:s:${c}`]);
+const OPTN = m => { // the EX option menu depends on the open app
+  const k = m.top.kind, common = [push('Hyperbolic Func', words(...HYP)), push('Angle Unit', [['°', 'i:ᵈ'], ['r', 'i:ʳ'], ['g', 'i:ᵍ']]), push('Engineer Symbol', ENGSYM)];
+  if (k === 'base') return new Menu('', words('and', 'or', 'xor', 'xnor', 'Not(').concat([['Neg(', 'i:neg(']]));
+  if (k === 'cplx') return new Menu('', [['Argument', 'i:Arg('], ['Conjugate', 'i:Conjg('], ['Real Part', 'i:ReP('], ['Imaginary Part', 'i:ImP('], ['▸r∠θ', x => { x.set.polar = true; x.closeMenus(); }], ['▸a+bi', x => { x.set.polar = false; x.closeMenus(); }], ...common]);
+  if (k === 'matrix' || k === 'vector') { const q = matMenu(m, k === 'matrix' ? 'Mat' : 'Vct'); q.items.push(...common); return q; }
+  if (k === 'stat') { const q = exStat(m); q.items.push(...common); return q; }
+  return new Menu('', common);
+};
 const SETUP = [
   ['MthIO', setKey('out', 'math')], ['LineIO', setKey('out', 'line')], ['Deg', setKey('angle', 'D')], ['Rad', setKey('angle', 'R')], ['Gra', setKey('angle', 'G')],
   ['Fix', fmtPick('fix')], ['Sci', fmtPick('sci')], ['Norm', m => m.push(new Pick('Norm 1~2?', 1, (n, x) => { if (n === 1 || n === 2) setFmtN('norm')(n, x); }))],
@@ -926,7 +1017,7 @@ const FUNCTION = [
   ['MATRIX', m => m.push(matMenu(m, 'Mat'))],
 ];
 
-const defaults = f => ({ out: 'math', angle: 'D', fmt: { mode: 'norm', n: 1 }, frac: 'improper', polar: false, freq: false, verify: false, gx: f.id === 'es' });
+const defaults = f => ({ out: 'math', angle: 'D', fmt: { mode: 'norm', n: 1 }, frac: 'improper', polar: false, freq: false, verify: false, gx: f.id === 'es' || f.id === 'ex' });
 const SAMPLES = {
   'QUADRATIC': '"A"?→A:"B"?→B:"C"?→C\nB²-4A×C→D\nIf D<0\nThen "NO REAL ROOT"\nElse (-B+√(D))÷(2A)◢\n(-B-√(D))÷(2A)◢\nIfEnd',
   'PRIME TEST': '"N"?→N\n2→K\nWhile K²≤N\nIf Frac(N÷K)=0:Then "DIVIDES BY":K◢\nReturn:IfEnd\nK+1→K\nWhileEnd\n"PRIME"',
@@ -958,6 +1049,7 @@ export class Machine {
   repaint() { this.hooks.repaint(); }
 
   open(name) {
+    this.app = name;
     const calc = k => () => this.root(new Calc(k));
     ({ Calculate: calc('comp'), Complex: calc('cplx'), 'Base-N': calc('base'), Matrix: () => openMatrix(this, 'Mat'), Vector: () => openMatrix(this, 'Vct'), Statistics: () => openStat(this),
       Distribution: () => openDist(this), Spreadsheet: () => openSheet(this), Table: () => openTable(this), Equation: () => openEqn(this), Inequality: () => openInequality(this), Ratio: () => openRatio(this), 'Math Box': () => openMathBox(this),
@@ -965,6 +1057,7 @@ export class Machine {
   }
   modeMenu() {
     const o = n => m => { m.stack = [m.stack[0]]; m.open(n); };
+    if (isEx(this)) return new IconMenu();
     const L = this.face.id === 'es' ? [['COMP', 'Calculate'], ['CMPLX', 'Complex'], ['STAT', 'Statistics'], ['BASE-N', 'Base-N'], ['EQN', 'Equation'], ['MATRIX', 'Matrix'], ['TABLE', 'Table'], ['VECTOR', 'Vector'], ['INEQ', 'Inequality'], ['RATIO', 'Ratio'], ['DIST', 'Distribution']]
       : [['COMP', 'Calculate'], ['BASE-N', 'Base-N'], ['SD', 'SD'], ['REG', 'REG'], ['PROG', 'PROG'], ['TABLE', 'Table'], ['EQN', 'Equation'], ['MATRIX', 'Matrix'], ['MEMORY', null]];
     return new Menu('', L.map(([n, k]) => [n, k ? o(k) : m => m.push(new Menu('', resetItems, { cols: 1 }))]));
@@ -995,8 +1088,8 @@ export class Machine {
     const menu = (items, o) => this.push(new Menu('', items, o));
     switch (a) {
       case 'home': this.boot(); break;
-      case 'mode': this.closeMenus(); this.push(this.modeMenu()); break;
-      case 'setup': this.closeMenus(); menu(SETUP); break;
+      case 'mode': this.closeMenus(); if (this.top instanceof IconMenu) break; this.push(this.modeMenu()); break;
+      case 'setup': this.closeMenus(); if (this.top instanceof IconMenu) this.pop(); menu(isEx(this) ? SETUP_EX : SETUP); break;
       case 'settings': this.closeMenus(); menu(SETTINGS); break;
       case 'on': this.closeMenus(); if (this.face.id === 'cw') this.act('ac'); else this.boot(); break;
       case 'off': this.off = true; this.shift = this.alpha = false; break;
@@ -1011,6 +1104,7 @@ export class Machine {
       case 'const': case 'conv': {
         if (!this.top0().accepts) break;
         const c = a === 'const';
+        if (isEx(this)) { menu(c ? exPick(CONST_EX, i => `${CONSTANTS[i - 1][0]} ${CONSTANTS[i - 1][2]}`, kNo) : exPick(CONV_EX, i => CONVERSIONS[i - 1][0], cNo)); break; }
         this.push(new Pick(c ? ['CONSTANT', 'Number 01~40?'] : ['CONVERSION', 'Number 01~40?'], 2, (n, m) => { if (n < 1 || n > 40) { m.pop(); return; } m.closeMenus(); m.act(`i:${c ? 'k' : 'c'}${String(n).padStart(2, '0')}`); })); break;
       }
       case 'clr': menu(resetItems, { cols: 1 }); break;
@@ -1022,7 +1116,8 @@ export class Machine {
       case 'catalog': if (this.top.accepts) menu(CATALOG(this)); break;
       case 'variable': this.varMenu(); break;
       case 'function': if (this.face.id === 'prg') { if (this.top.accepts) menu(FUNCTION); } else this.funcMenu(); break;
-      case 'tools': if (this.top instanceof Calc) {
+      case 'recalllist': this.push(new VarList()); this.pending = 'recall'; break;
+      case 'tools': if (isEx(this)) { if (this.top.accepts) this.push(OPTN(this)); } else if (this.top instanceof Calc) {
         const k = this.top.kind;
         if (k === 'matrix' || k === 'vector') this.push(matMenu(this, k === 'matrix' ? 'Mat' : 'Vct'));
         else if (k === 'stat') this.push(statResults());
@@ -1046,6 +1141,16 @@ export class Machine {
     this.push(new Menu('', [...(this.top.accepts ? [['f(x)', 'i:f('], ['g(x)', 'i:g(']] : []), ['Define f(x)', def('f')], ['Define g(x)', def('g')]]));
   }
 
+  // Used by the pages around the calculator.
+  recall(h) { // puts a line from the history back on the display
+    const same = this.top0() instanceof Calc && this.top0().kind === h.kind;
+    this.off = false;
+    if (same) while (this.top !== this.top0()) this.stack.pop(); else this.root(new Calc(h.kind));
+    const c = this.top; if (h.base) c.base = h.base; c.edit(); c.ed.load(h.row); c.h = -1;
+  }
+  formula(text) { this.off = false; this.root(new Calc()); const c = this.top; c.ed.load(lex(text)); this.push(new CalcPrompt(c.ed.value(), c)); }
+  runProgram(name) { this.off = false; this.root(progMenu()); this.push(new ProgList('run')); this.push(new ProgRun(name, this)); }
+
   draw() { this.lcd.clear(); if (!this.off) this.top.draw(this.lcd, this); return this.lcd; }
   indicators() {
     if (this.off) return [];
@@ -1054,7 +1159,7 @@ export class Machine {
     return [
       [0.01, this.shift ? 'S' : '', true], [0.055, this.alpha || this.alphaLock ? 'A' : '', true], [0.105, this.vars.M && this.vars.M.r.f !== 0 ? 'M' : ''],
       [0.15, this.pending ? (this.pending === 'store' ? 'STO' : 'RCL') : ''], [0.25, own.find(x => x && !['▼▲', 'Disp', 'Math', '■'].includes(x)) || ''],
-      [0.46, s.angle, true], [0.53, s.fmt.mode === 'fix' ? 'FIX' : s.fmt.mode === 'sci' ? 'SCI' : ''], [0.64, has('Math') ? 'Math' : ''], [0.78, has('▼▲') ? '▼▲' : ''], [0.88, has('Disp') ? 'Disp' : has('■') ? '■' : ''],
+      [0.46, s.angle, true], [0.53, s.fmt.mode === 'fix' ? 'FIX' : s.fmt.mode === 'sci' ? 'SCI' : ''], [0.64, has('Math') ? (isEx(this) ? '√▯' : 'Math') : ''], [0.78, has('▼▲') ? '▼▲' : ''], [0.88, has('Disp') ? 'Disp' : has('■') ? '■' : ''],
     ].filter(x => x[1]);
   }
 
@@ -1062,12 +1167,12 @@ export class Machine {
   snapshot() {
     const v = x => (!x ? null : x.t === 'n' ? { n: [x.r.f, x.i.f] } : { t: x.t, a: x.a.map(r => (Array.isArray(r) ? r.map(v) : v(r))) });
     const all = o => Object.fromEntries(Object.entries(o).filter(([, x]) => x).map(([k, x]) => [k, v(x)]));
-    return { vars: all(this.vars), mats: all(this.mats), funcs: Object.fromEntries(Object.entries(this.funcs).map(([k, r]) => [k, clone(r)])), set: this.set, stat: this.stat, sheet: Object.fromEntries(Object.entries(this.sheet).map(([k, r]) => [k, clone(r)])), progs: this.progs };
+    return { vars: all(this.vars), mats: all(this.mats), funcs: Object.fromEntries(Object.entries(this.funcs).map(([k, r]) => [k, clone(r)])), set: this.set, stat: this.stat, sheet: Object.fromEntries(Object.entries(this.sheet).map(([k, r]) => [k, clone(r)])), progs: this.progs, history: this.history.map(h => ({ ...h, row: clone(h.row), out: h.out && clone(h.out) })) };
   }
   restore(s) {
     const v = x => (!x ? undefined : x.n ? num(N.fromSigned(x.n[0]), N.fromSigned(x.n[1])) : { t: x.t, a: x.a.map(r => (Array.isArray(r) ? r.map(v) : v(r))) });
     const all = o => Object.fromEntries(Object.entries(o || {}).map(([k, x]) => [k, v(x)]));
-    this.vars = all(s.vars); this.mats = all(s.mats); this.funcs = s.funcs || {}; Object.assign(this.set, s.set); this.stat = s.stat || this.stat; this.sheet = s.sheet || {}; if (s.progs) this.progs = s.progs;
+    this.vars = all(s.vars); this.mats = all(s.mats); this.funcs = s.funcs || {}; Object.assign(this.set, s.set); this.stat = s.stat || this.stat; this.sheet = s.sheet || {}; if (s.progs) this.progs = s.progs; this.history = Array.isArray(s.history) ? s.history : [];
   }
 }
 export { compile };
