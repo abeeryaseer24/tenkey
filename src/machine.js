@@ -1098,7 +1098,7 @@ export class Machine {
       case 'sto': this.pending = 'store'; break;
       case 'rcl': this.pending = 'recall'; break;
       case 'alock': this.alphaLock = !this.alphaLock; break;
-      case 'qr': this.push(new Message(['QR codes link to', "the maker's site,", 'so they are not', 'included here'])); break;
+      case 'qr': if (this.hooks.graph) this.hooks.graph(); break; // the maker's QR code opens an online graph; here the graph is built in
       case 'hyp': if (this.top.accepts) menu(words(...HYP)); break;
       case 'drg': if (this.top.accepts) menu([['°', 'i:ᵈ'], ['r', 'i:ʳ'], ['g', 'i:ᵍ']]); break;
       case 'const': case 'conv': {
@@ -1142,6 +1142,11 @@ export class Machine {
   }
 
   // Used by the pages around the calculator.
+  graphable() { // rows holding X: what is on the display, else the defined functions
+    const c = this.top0(), has = r => JSON.stringify(r || '').includes('"X"'), row = c instanceof Calc ? c.ed.value() : [], cut = row.indexOf('=');
+    if (has(row) && c.kind === 'comp' && !row.includes(':')) return cut < 0 ? [row] : [row.slice(0, cut), row.slice(cut + 1)];
+    const t = this.top0() instanceof Calc ? [] : [this.table.f, this.table.g].filter(has); return t.length ? t : [this.funcs.f, this.funcs.g].filter(has);
+  }
   recall(h) { // puts a line from the history back on the display
     const same = this.top0() instanceof Calc && this.top0().kind === h.kind;
     this.off = false;

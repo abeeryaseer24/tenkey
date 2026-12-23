@@ -5,6 +5,10 @@ import { rowText } from './format.js';
 import { layout, makeShow } from './mathview.js';
 import { LCD } from './lcd.js';
 import { Unit, title } from './unit.js';
+import { Machine } from './machine.js';
+import { plain } from './graph.js';
+import { graphPage } from './graphpage.js';
+import { installed, prompt, steps } from './install.js';
 import { GUIDE } from './guide.js';
 import { button, el, store, text } from './dom.js';
 
@@ -32,7 +36,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) awak
 
 // ---------- page furniture ----------
 const ICON = {
-  back: '<path d="M15 4l-8 8 8 8"/>', more: '<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g>', down: '<path d="M6 9l6 6 6-6"/>', next: '<path d="M9 5l7 7-7 7"/>', close: '<path d="M5 5l14 14M19 5L5 19"/>',
+  back: '<path d="M15 4l-8 8 8 8"/>', more: '<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g>', down: '<path d="M6 9l6 6 6-6"/>', next: '<path d="M9 5l7 7-7 7"/>', copy: '<path d="M9 9h11v11H9zM15 9V4H4v11h5"/>', get: '<path d="M12 4v11M7.5 10.500l4.500 4.500 4.500-4.500M5 20h14"/>', close: '<path d="M5 5l14 14M19 5L5 19"/>',
 };
 const icon = n => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 const iconButton = (n, label, onclick) => { const b = el('button', 'tap', icon(n)); b.type = 'button'; b.setAttribute('aria-label', label); b.onclick = onclick; return b; };
@@ -49,6 +53,11 @@ function sheet(name, fill) {
   document.body.append(d); d.showModal(); return d;
 }
 const ask = (name, note, yes, done) => sheet(name, d => { d.append(text('p', '', note)); const f = el('div', 'actions'); f.append(button('btn', 'Cancel', () => d.close()), button('btn danger', yes, () => { d.close(); done(); })); d.append(f); });
+let timer; const say = s => { let t = document.querySelector('.said'); if (!t) { t = el('div', 'said'); t.setAttribute('role', 'status'); } (document.querySelector('dialog[open]') || document.body).append(t); t.textContent = s; clearTimeout(timer); timer = setTimeout(() => t.remove(), 2600); };
+async function install() {
+  const done = await prompt(); if (done !== null) return;
+  sheet('Install Tenkey', d => { const o = el('ol', 'steps'); steps('Tenkey').forEach(s => o.append(text('li', '', s))); d.append(o, text('p', 'lead', 'It then opens full screen from its own icon, and works with no connection.')); });
+}
 const maths = r => { // an expression drawn with the calculator's own dots
   const b = layout(r, 'main', show), l = new LCD(b.w + 1, b.a + b.d + 1), c = el('canvas'); b.draw(l, 0, b.a);
   c.width = l.w * 4; c.height = l.h * 4; c.style.width = `${l.w * 2}px`; c.style.height = `${l.h * 2}px`; c.setAttribute('role', 'img'); c.setAttribute('aria-label', rowText(r));
@@ -59,13 +68,14 @@ const lcdInk = (c, l) => l.paint(c.getContext('2d'), 4, getComputedStyle(documen
 // ---------- pages ----------
 function home() {
   const p = el('main', 'page home'), more = iconButton('more', 'Formulas, guide and settings', () => sheet('More', d => {
-    for (const [n, note, h] of [['Formulas', 'Thirty ready to fill in', '#/formulas'], ['Guide', 'The keys people ask about', '#/guide'], ['Settings', 'Sound, vibration, screen', '#/settings']]) d.append(row(n, note, () => { d.close(); go(h); }));
+    for (const [n, note, h] of [['Graph', 'Draw lines and read their key points', '#/graph'], ['Formulas', 'Thirty ready to fill in', '#/formulas'], ['Guide', 'The keys people ask about', '#/guide'], ['Settings', 'Sound, screen, backup', '#/settings']]) d.append(row(n, note, () => { d.close(); go(h); }));
   }));
   p.append(bar('Tenkey', null, more));
   const box = el('div', 'models'); p.append(text('p', 'lead', 'Choose a model'), box); app.append(p);
+  const get = row('Install Tenkey', 'Opens from your home screen, works offline', install); get.classList.add('get'); get.lastElementChild.remove(); get.insertAdjacentHTML('afterbegin', icon('get')); const offer = () => { get.hidden = installed(); }; offer(); addEventListener('installable', offer); p.append(get);
   const fill = () => { box.textContent = ''; models(box, id => go(`#/calc/${id}`)); };
   fill(); document.fonts.ready.then(() => p.isConnected && fill());
-  return { colour: null };
+  return { colour: null, leave: () => removeEventListener('installable', offer) };
 }
 const KINDS = [['Scientific', ['ex', 'cw', 'es']], ['Programmable', ['prg']]];
 function models(into, choose, now) { // the list of models, by kind
@@ -85,11 +95,12 @@ function calc(id) {
   if (!face(id)) return home();
   const x = active = unit(id), p = el('main', 'page calc'), side = el('aside', 'side'), stage = el('div', 'stage');
   store.set('last', id); p.dataset.face = id;
+  const graph = x.ongraph = () => { const got = x.m.graphable().map(r => plain(r, x.m.vars)).filter(Boolean); seed = got.length ? got : null; go('#/graph'); };
   const more = iconButton('more', 'History and more', () => sheet(title(x.face), d => {
     const to = (n, note, f) => d.append(row(n, note, () => { d.close(); f(); }));
     to('History', 'Tap a line to use it again', () => sheet('History', s => past(s, x, () => s.close())));
     if (id === 'prg') to('Programs', 'Type, edit and run as text', () => go('#/programs'));
-    to('Formulas', '', () => go('#/formulas')); to('Guide', '', () => go(`#/guide/${id}`)); to('Settings', '', () => go('#/settings'));
+    to('Graph', 'Draws the f(x) on the display', graph); to('Formulas', '', () => go('#/formulas')); to('Guide', '', () => go(`#/guide/${id}`)); to('Settings', '', () => go('#/settings'));
   }));
   const head = bar('', '#/', more), change = button('switcher', '', () => sheet('Choose a model', d => models(d, to => { d.close(); if (to !== id) { history.replaceState(history.state, '', `#/calc/${to}`); route(); } }, id)));
   change.append(text('span', '', title(x.face))); change.insertAdjacentHTML('beforeend', icon('down')); change.setAttribute('aria-label', `${title(x.face)}. Change model`); head.querySelector('h1').append(change);
@@ -98,7 +109,7 @@ function calc(id) {
   const refresh = () => { if (side.clientWidth) { const k = JSON.stringify(x.m.history.slice(0, 3)) + x.m.history.length; if (k !== shown) { shown = k; side.textContent = ''; side.append(text('h2', '', 'History')); past(side, x, () => x.paint()); } } };
   const fit = () => { const { w, h } = x.face; x.resize(Math.min(stage.clientWidth / w, stage.clientHeight / h)); refresh(); };
   x.onpaint = refresh; fit(); document.fonts.ready.then(() => p.isConnected && fit()); awake();
-  return { resize: fit, colour: SKIN[id], leave: () => { x.onpaint = null; active = null; awake(); } };
+  return { resize: fit, colour: SKIN[id], leave: () => { x.onpaint = x.ongraph = null; active = null; awake(); } };
 }
 function past(into, x, done) {
   const list = x.m.history;
@@ -107,7 +118,9 @@ function past(into, x, done) {
   list.forEach(h => {
     const b = el('button', 'line'); b.type = 'button'; b.onclick = () => { x.m.recall(h); x.paint(); done(); };
     try { const e = el('span', 'sum'); e.append(maths(h.row)); b.append(e); if (h.out) { const o = el('span', 'out'); o.append(maths(h.out)); b.append(o); } } catch { b.textContent = rowText(h.row); }
-    ul.append(b);
+    const e = el('div', 'entry'); e.append(b);
+    if (h.out) { const s = rowText(h.out); const c = iconButton('copy', `Copy ${s}`, async () => { try { await navigator.clipboard.writeText(s); say(`Copied ${s}`); } catch { say('This browser does not allow copying'); } }); e.append(c); }
+    ul.append(e);
   });
   const f = el('div', 'actions');
   f.append(button('btn', 'Clear history', () => { x.m.history = []; x.m.save(); x.paint(); done(); }));
@@ -119,13 +132,15 @@ function formulas() {
   FORMULAS.forEach(([n, t]) => list.append(row(n, t.replace(/neg/g, '−'), () => { const id = store.get('last') || 'ex', x = unit(id); x.m.formula(t); go(`#/calc/${id}`); })));
   return {};
 }
+let seed = null; // lines handed over by a calculator
+function graph() { const g = graphPage({ bar, icon, seed }); seed = null; app.append(g.el); return g; }
 function guide(id) {
   const p = el('main', 'page plain'); p.append(bar('Guide', '#/')); app.append(p);
   for (const f of FACES) {
     const d = el('details'); d.open = f.id === id; d.append(text('summary', '', title(f)));
     const dl = el('dl'); GUIDE[f.id].forEach(([what, keys]) => { const k = el('dd'); keys.split('  ').forEach(s => k.append(/^[a-z].*\s/.test(s) ? text('span', '', s) : text('kbd', '', s))); dl.append(text('dt', '', what), k); }); d.append(dl); p.append(d);
   }
-  const d = el('details'); d.append(text('summary', '', 'Put it on your home screen'), text('p', '', 'iPhone and iPad: open this page in Safari, tap Share, then Add to Home Screen. Android: open the browser menu and tap Install app. It then works with no connection.')); p.append(d);
+  const d = el('details'); d.append(text('summary', '', 'Put it on your home screen'), button('btn', 'Install Tenkey', install)); p.append(d);
   p.append(text('p', 'lead', 'Tenkey is independent and not made or endorsed by Casio. An app is not accepted in exams.'));
   return {};
 }
@@ -136,8 +151,27 @@ function settings() {
   if (navigator.vibrate) sw('vibrate', 'Key vibration', 'A light tap on each press');
   if (navigator.wakeLock) sw('awake', 'Keep the screen on', 'While a calculator is open');
   sw('resume', 'Start with the last calculator', 'Skips the list when the app opens');
+  if (!installed()) list.append(row('Install Tenkey', 'Opens from your home screen, works offline', install));
+  list.append(row('Back up', 'Saves memories, history and programs to a file', backup), row('Restore a backup', 'Replaces what is on this device', restore));
   const f = el('div', 'actions'); f.append(button('btn danger', 'Erase everything', () => ask('Erase everything?', 'Memories, history, programs, tables and settings on this device are removed. This cannot be undone.', 'Erase', () => { units.clear(); store.clear(); location.replace('./'); }))); p.append(f);
   return {};
+}
+
+// ---------- backup ----------
+const KEEP = ['prefs', 'last', 'graph', ...FACES.map(f => f.id)];
+async function backup() {
+  const data = Object.fromEntries(KEEP.map(k => [k, store.get(k)]).filter(([, v]) => v !== null)), f = new File([JSON.stringify({ app: 'tenkey', version: 1, made: new Date().toISOString(), data })], `Tenkey backup ${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = el('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); say('Backup saved to your downloads');
+}
+function restore() {
+  const i = el('input'); i.type = 'file'; i.accept = '.json,application/json'; i.hidden = true; document.body.append(i); i.oncancel = () => i.remove();
+  i.onchange = async () => {
+    const file = i.files[0]; i.remove(); if (!file) return; let data;
+    try { const s = JSON.parse(await file.text()); if (s.app !== 'tenkey' || !s.data) throw 0; data = s.data; for (const f of FACES) if (data[f.id]) { const m = new Machine(f, data[f.id], { save() {}, repaint() {}, later() {} }); m.snapshot(); m.draw(); } } catch { sheet('That is not a Tenkey backup', d => d.append(text('p', '', 'Choose the file named “Tenkey backup” that you saved from Settings. Nothing was changed.'))); return; }
+    ask('Restore this backup?', 'Memories, history, programs and settings on this device are replaced by the ones in the file.', 'Restore', () => { units.clear(); store.clear(); KEEP.forEach(k => { if (data[k] !== undefined) store.set(k, data[k]); }); location.replace('./'); });
+  };
+  i.click();
 }
 
 // ---------- programs for the 5800P ----------
@@ -177,7 +211,7 @@ function route() {
   document.querySelectorAll('dialog').forEach(d => d.close());
   if (view.leave) view.leave();
   app.textContent = '';
-  view = ({ calc, formulas, guide, settings, programs }[page] || home)(arg);
+  view = ({ calc, graph, formulas, guide, settings, programs }[page] || home)(arg);
   document.querySelector('meta[name=theme-color]').content = view.colour || (matchMedia('(prefers-color-scheme: dark)').matches ? '#17191b' : '#dfe2e3');
   document.body.style.background = view.colour || '';
   scrollTo(0, 0);

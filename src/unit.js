@@ -12,7 +12,7 @@ export class Unit {
     let queued = 0;
     this.m = new Machine(face, store.get(face.id), {
       save: s => { clearTimeout(queued); queued = setTimeout(() => store.set(face.id, s), 150); },
-      repaint: () => this.paint(), later: f => setTimeout(f, 0),
+      repaint: () => this.paint(), graph: () => this.ongraph && this.ongraph(), later: f => setTimeout(f, 0),
     });
     this.build();
   }

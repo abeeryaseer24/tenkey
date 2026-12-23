@@ -3,11 +3,11 @@ export const GUIDE = {
   ex: [
     ['Choose an app', 'MENU  then its number'], ['Fraction to decimal', 'S⇔D'], ['Solve an equation', 'MENU  (−)  then 1 or 2'], ['Solve for x in any formula', 'SHIFT  CALC'],
     ['Store and recall', 'STO  then a letter key'], ['Mean and deviation', 'MENU  6  1  enter data  OPTN  3'], ['Determinant', 'MENU  4  define MatA  AC  OPTN'],
-    ['Degrees or radians', 'SHIFT  MENU  2'], ['Physical constants', 'SHIFT  7'], ['Unit conversion', 'SHIFT  8'], ['Undo', 'ALPHA  DEL'],
+    ['Degrees or radians', 'SHIFT  MENU  2'], ['Physical constants', 'SHIFT  7'], ['Unit conversion', 'SHIFT  8'], ['Undo', 'ALPHA  DEL'], ['Graph of f(x)', 'SHIFT  OPTN'],
   ],
   cw: [
     ['Choose an app', 'HOME  then arrows and OK'], ['Fraction to decimal', 'FORMAT'], ['Derivative or integral', 'CATALOG  then Func Analysis'], ['Store a value', 'VARIABLE  then a letter and Store'],
-    ['Define f(x)', 'FUNCTION'], ['Degrees or radians', 'SETTINGS  then Calc Settings'], ['Decimal answer straight away', 'SHIFT  EXE'],
+    ['Define f(x)', 'FUNCTION'], ['Degrees or radians', 'SETTINGS  then Calc Settings'], ['Decimal answer straight away', 'SHIFT  EXE'], ['Graph of f(x)', 'SHIFT  x'],
   ],
   es: [
     ['Choose a mode', 'MODE  then its number'], ['Fraction to decimal', 'S⇔D'], ['Solve an equation', 'MODE  5'], ['Solve for X in any formula', 'SHIFT  CALC'], ['Store and recall', 'SHIFT  RCL  then a letter key'],

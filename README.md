@@ -13,7 +13,7 @@ Choose a calculator from the first page and it opens full screen. History, formu
 
 ## Install
 
-Open the site in Safari (iPhone, iPad) or Chrome (Android), then choose **Add to Home Screen**. It opens like any other app and keeps working offline.
+Tap **Install Tenkey** on the first page. On iPhone and iPad it shows the steps: in Safari, tap Share, then **Add to Home Screen**. It opens like any other app and keeps working offline.
 
 ## What works
 
@@ -23,6 +23,9 @@ Open the site in Safari (iPhone, iPad) or Chrome (Android), then choose **Add to
 - 991CW: Calculate, Statistics, Distribution, Spreadsheet, Table, Equation, Inequality, Complex, Base-N, Matrix, Vector, Ratio and Math Box, plus CATALOG, VARIABLE, FUNCTION and FORMAT
 - 991ES PLUS: COMP, CMPLX, STAT, BASE-N, EQN, MATRIX, TABLE, VECTOR, INEQ, RATIO and DIST, with CALC, SOLVE, 40 constants and 40 conversions
 - 5800P: programs with `If`, `For`, `While`, `Do`, `Goto`, `Prog`, `Locate`, `Getkey`, `Dim Z` and more, and 30 built-in formulas
+
+- Graph: draw up to three lines, drag, zoom and trace, with crossings, highest and lowest points and meeting points listed. SHIFT then the QR key sends the f(x) on the display there
+- Back up memories, history and programs to a file, and restore them on another device (Settings)
 
 ## Writing programs
 
@@ -42,7 +45,7 @@ On the 5800P, press MODE, choose PROG, then NEW. Longer programs are easier to t
 - Constants are the CODATA 2018 values. Older hardware carries earlier ones.
 - The 5800P has no RECUR or LINK mode, its formula list is shorter, and `Getkey` returns this app's own key codes.
 - Settings such as Decimal Mark, Contrast and Digit Separator are left out.
-- QR codes, and the spreadsheet's Min, Max and Fill Value, are not included.
+- The QR key opens the built-in graph instead of showing a code. The spreadsheet's Min, Max and Fill Value are not included.
 - An app is not accepted in exams.
 
 ## Development
