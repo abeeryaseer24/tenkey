@@ -1,12 +1,13 @@
 // The calculator proper: state, key dispatch and every screen.
 import * as N from './num.js';
-import { parse, evaluate, evalBase, baseString, lex, num, mat, vct, real, isReal } from './eval.js';
+import { parse, evaluate, evalBase, baseString, num, mat, vct, real, isReal } from './eval.js';
 import * as F from './format.js';
 import { LCD, FONTS, textW, split } from './lcd.js';
 import { layout, makeShow } from './mathview.js';
 import { Editor, clone } from './editor.js';
 import { simul, poly, inequality, newton, stats, REG, DIST } from './solve.js';
-import { CONSTANTS, CONVERSIONS, FORMULAS } from './tables.js';
+import { CONSTANTS, CONVERSIONS } from './tables.js';
+import { FORMULAS, toRow } from './formulas.js';
 import { run, compile } from './program.js';
 const { CalcError } = N;
 
@@ -1124,7 +1125,7 @@ export class Machine {
         else menu([[this.set.verify ? 'Verify Off' : 'Verify On', m => { m.set.verify = !m.set.verify; m.save(); m.closeMenus(); }]]);
       } break;
       case 'file': this.root(progMenu()); this.push(new ProgList('run')); break;
-      case 'fmla': menu(FORMULAS.map(([n, t]) => [n, m => { m.root(new Calc()); const c = m.top; c.ed.load(lex(t)); m.push(new CalcPrompt(c.ed.value(), c)); }]), { cols: 1 }); break;
+      case 'fmla': menu(FORMULAS.map(([n, , t]) => [n, m => m.formula(t)]), { cols: 1 }); break;
       default: break;
     }
   }
@@ -1153,7 +1154,7 @@ export class Machine {
     if (same) while (this.top !== this.top0()) this.stack.pop(); else this.root(new Calc(h.kind));
     const c = this.top; if (h.base) c.base = h.base; c.edit(); c.ed.load(h.row); c.h = -1;
   }
-  formula(text) { this.off = false; this.root(new Calc()); const c = this.top; c.ed.load(lex(text)); this.push(new CalcPrompt(c.ed.value(), c)); }
+  formula(text) { this.off = false; this.root(new Calc()); const c = this.top; c.ed.load(toRow(text)); this.push(new CalcPrompt(c.ed.value(), c)); }
   runProgram(name) { this.off = false; this.root(progMenu()); this.push(new ProgList('run')); this.push(new ProgRun(name, this)); }
 
   draw() { this.lcd.clear(); if (!this.off) this.top.draw(this.lcd, this); return this.lcd; }

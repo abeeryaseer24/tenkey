@@ -57,6 +57,17 @@ kbd { font: inherit; font-weight: 600; color: #f3f4f4; background: #34373a; bord
 .get { margin-top: 20px; border-bottom: 0; } .get .icon { width: 24px; color: var(--blue); } .steps { margin: 4px 0 18px; padding-left: 24px; font-size: 18px; } .steps li { padding: 7px 0 7px 6px; } details .btn { margin-bottom: 16px; }
 .said { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 9; max-width: calc(100vw - 40px); padding: 11px 18px; border-radius: 8px; background: var(--ink); color: var(--ground); font-weight: 600; }
 
+.formulas h2 { margin: 30px 0 0; font-size: 20px; font-weight: 600; } .formulas:first-of-type h2 { margin-top: 14px; }
+.formula { display: block; width: 100%; padding: 18px 0 20px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; cursor: pointer; }
+.formula strong { display: block; font-size: 18px; font-weight: 600; } .formula small { display: block; font-size: 16px; line-height: 1.45; color: var(--soft); } .formula:active { background: var(--plate); }
+.maths { display: block; margin: 12px 0; padding: 2px 0; font: 24px/1.25 "Times New Roman", Times, "Noto Serif", serif; white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+@media (max-width: 480px) { .maths { font-size: 22px; } }
+.mr, .par { display: inline-flex; align-items: center; } .maths i { padding: 0 1px; } .maths .op { margin: 0 .24em; } .maths .thin { width: .1em; }
+.up { display: inline-flex; align-items: center; } .maths sup { align-self: flex-start; font-size: .68em; line-height: 1; margin: -.12em 0 0 1px; } .maths sup .mf { margin: 0 1px; } .up.high > sup { align-self: center; margin: 0 0 1.7em 1px; }
+.maths .br { align-self: stretch; width: .3em; flex: none; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.6; } .br path { vector-effect: non-scaling-stroke; }
+.mf { display: inline-flex; flex-direction: column; align-items: center; margin: 0 .14em; } .mf > .mr { padding: 1px .2em 3px; } .mf > .mr + .mr { border-top: 1.5px solid; width: 100%; justify-content: center; padding: 3px .2em 1px; }
+.mq { display: inline-flex; align-items: stretch; margin-left: .06em; } .mq > .rt { width: .56em; flex: none; margin-right: -1px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.5; } .mq path { vector-effect: non-scaling-stroke; } .mq > .mr { border-top: 1.5px solid; padding: 3px .12em 1px .16em; }
+
 /* ---- graph ---- */
 .graph { --grid: #cfd5d7; --c1: #1f55b5; --c2: #b3261e; --c3: #1b7a4b; max-width: 1240px; margin: auto; } @media (prefers-color-scheme: dark) { .graph { --grid: #30363a; --c1: #7fa9ee; --c2: #ff9a8f; --c3: #6fd0a0; } }
 .plot { position: relative; height: min(46dvh, 420px); background: var(--plate); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; } .plot canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; } .plot canvas:focus-visible { outline-offset: -3px; }

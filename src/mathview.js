@@ -18,6 +18,12 @@ export function makeShow(face, constants, conversions) {
   };
 }
 
+// A square, cube or inverse is set like any other power, so every exponent has the same size and height.
+const RAISED = { '²': ['2'], '³': ['3'], '⁻¹': ['neg', '1'] }, high = font => font === 'calc' || font === 'tall';
+const raise = (X, prev, font) => {
+  const hi = high(font), lift = prev.a - (hi ? 3 : 1), gap = hi ? 1 : 0;
+  return { w: X.w + gap, a: lift + height(X) - 1, d: 0, draw(l, x, y) { X.draw(l, x + gap, y - lift - X.d); } };
+};
 const small = { calc: 'main', main: 'small', tall: 'main', small: 'small' };
 
 export function layout(row, font, show, cur) {
@@ -29,7 +35,7 @@ export function layout(row, font, show, cur) {
   const items = [];
   let w = 0, a = base.a, d = base.d, prev = base;
   row.forEach(t => {
-    const b = typeof t === 'string' ? glyphs(show(t), font) : template(t, font, show, cur, prev);
+    const b = typeof t === 'string' ? (RAISED[t] ? raise(glyphs(RAISED[t], small[font]), prev, font) : glyphs(show(t), font)) : template(t, font, show, cur, prev);
     items.push([w, b]); w += b.w; a = Math.max(a, b.a); d = Math.max(d, b.d); prev = b;
   });
   return {
@@ -39,7 +45,7 @@ export function layout(row, font, show, cur) {
         if (cur && cur.row === row && cur.i === i) cur.at = [x + dx - 1, y - base.a, F.h];
         b.draw(l, x + dx, y);
       });
-      if (cur && cur.row === row && cur.i >= row.length) cur.at = [x + w - 1, y - base.a, F.h];
+      if (cur && cur.row === row && cur.i >= row.length) cur.at = [x + w, y - base.a, F.h];
     },
   };
 }
@@ -80,10 +86,7 @@ function template(n, font, show, cur, prev) {
         },
       };
     }
-    case 'pow': {
-      const X = L(s[0], sm), lift = prev.a - 1;
-      return { w: X.w, a: lift + height(X) - 1, d: 0, draw(l, x, y) { X.draw(l, x, y - lift - X.d); } };
-    }
+    case 'pow': return raise(L(s[0], sm), prev, font);
     case 'abs': {
       const X = L(s[0]);
       return { w: X.w + 5, a: X.a + 1, d: X.d + 1, draw(l, x, y) { l.rect(x, y - X.a - 1, 1, height(X) + 2); X.draw(l, x + 2, y); l.rect(x + X.w + 2, y - X.a - 1, 1, height(X) + 2); } };

@@ -36,19 +36,3 @@ export const CONVERSIONS = [
 export const PREFIXES = { f: -15, p: -12, n: -9, μ: -6, m: -3, k: 3, M: 6, G: 9, T: 12, P: 15 };
 
 // Built-in formulas for the programmable model. Text uses program syntax.
-export const FORMULAS = [
-  ['Quadratic root +', '(-B+√(B²-4AC))÷(2A)'], ['Quadratic root -', '(-B-√(B²-4AC))÷(2A)'],
-  ['Heron area', '√((A+B+C)÷2×((A+B+C)÷2-A)×((A+B+C)÷2-B)×((A+B+C)÷2-C))'],
-  ['Cosine rule side', '√(B²+C²-2B×C×cos(A))'], ['Normal density', 'e^(-(X-M)²÷(2S²))÷(S×√(2π))'],
-  ['Compound interest', 'P×(1+I÷100)^(N)'], ['Loan payment', 'P×(I÷100)÷(1-(1+I÷100)^(-N))'],
-  ['Free-fall dist', 'V×T+9.80665T²÷2'], ['Final velocity', '√(U²+2A×S)'],
-  ['Projectile range', 'V²×sin(2A)÷9.80665'], ['Pendulum period', '2π√(L÷9.80665)'],
-  ['Kinetic energy', 'M×V²÷2'], ['Centripetal force', 'M×V²÷R'],
-  ['Coulomb force', '8.9875517923ᴇ9×P×Q÷R²'], ['Gravitation force', '6.6743ᴇ-11×M×N÷R²'],
-  ['Parallel resist', 'A×B÷(A+B)'], ['Reactance of L', '2πF×L'], ['Reactance of C', '1÷(2πF×C)'],
-  ['LC resonance', '1÷(2π√(L×C))'], ['RLC impedance', '√(R²+(2πF×L-1÷(2πF×C))²)'],
-  ['3-phase power', '√(3)×V×I×P'], ['Sync speed', '120F÷P'], ['Slip percent', '(S-N)÷S×100'],
-  ['RC charging', 'V×(1-e^(-T÷(R×C)))'], ['RL current rise', 'V÷R×(1-e^(-T×R÷L))'],
-  ['Skin depth', '√(R÷(πF×M))'], ['Ideal gas press', 'N×8.314462618T÷V'],
-  ['Reynolds number', 'D×V×L÷M'], ['Bragg angle', 'sin⁻¹(N×L÷(2D))'], ['Lens focal length', 'U×V÷(U+V)'],
-];

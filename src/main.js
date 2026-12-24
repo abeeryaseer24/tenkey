@@ -1,6 +1,7 @@
 import { FACES } from './faces.js';
 import { compile } from './machine.js';
-import { CONSTANTS, CONVERSIONS, FORMULAS } from './tables.js';
+import { CONSTANTS, CONVERSIONS } from './tables.js';
+import { GROUPS, typeset } from './formulas.js';
 import { rowText } from './format.js';
 import { layout, makeShow } from './mathview.js';
 import { LCD } from './lcd.js';
@@ -128,8 +129,13 @@ function past(into, x, done) {
 }
 
 function formulas() {
-  const p = el('main', 'page plain'), list = el('div', 'list'); p.append(bar('Formulas', '#/'), text('p', 'lead', 'Choose one and the calculator asks for each value.'), list); app.append(p);
-  FORMULAS.forEach(([n, t]) => list.append(row(n, t.replace(/neg/g, '−'), () => { const id = store.get('last') || 'ex', x = unit(id); x.m.formula(t); go(`#/calc/${id}`); })));
+  const p = el('main', 'page plain'), open = t => { const id = store.get('last') || 'ex', x = unit(id); x.m.formula(t); go(`#/calc/${id}`); };
+  p.append(bar('Formulas', '#/'), text('p', 'lead', 'Choose one and the calculator asks for each value.')); app.append(p);
+  for (const [name, all] of GROUPS) {
+    const s = el('section', 'formulas'); s.append(text('h2', '', name));
+    all.forEach(([, title, t, about]) => { const b = button('formula', '', () => open(t)); b.append(text('strong', '', title), typeset(t), text('small', '', about)); s.append(b); });
+    p.append(s);
+  }
   return {};
 }
 let seed = null; // lines handed over by a calculator
